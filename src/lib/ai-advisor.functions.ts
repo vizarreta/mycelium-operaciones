@@ -19,14 +19,27 @@ const Recommendation = z.strictObject({
   uncertainties: z.array(z.string()),
 });
 export type AdvisorResult = { ok: true } & z.infer<typeof Recommendation>;
-export type AdvisorResponse = AdvisorResult | { ok: false; error: string };
+export type AdvisorResponse =
+  | AdvisorResult
+  | { ok: false; missingKey?: boolean; error: string };
 
+const DEFAULT_MODEL = "openai/gpt-4.1-mini";
+const GATEWAY_URL = "https://ai-gateway.vercel.sh/v1/chat/completions";
 const { $schema: _dialect, ...schema } = z.toJSONSchema(Recommendation);
 
 export const adviseOperation = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => Input.parse(d))
   .handler(async ({ data }): Promise<AdvisorResponse> => {
-    const { generateResponse, GatewayError, PaymentRequiredError, RateLimitError } = await import("@lovable.dev/ai-gateway");
+    const apiKey = process.env["AI_GATEWAY_API_KEY"]?.trim() || process.env["VERCEL_OIDC_TOKEN"]?.trim();
+    if (!apiKey) {
+      return {
+        ok: false,
+        missingKey: true,
+        error: "Analizar con IA no tiene AI_GATEWAY_API_KEY configurada en el servidor. Puedes continuar con Pregunta a Bolete usando las reglas locales en Inicio o en el detalle de cada pedido.",
+      };
+    }
+
+    const model = process.env["AI_GATEWAY_MODEL"]?.trim() || DEFAULT_MODEL;
     const instructions = [
       "Eres Bolete, asistente de operaciones de Andina Alimentos (distribuidora ficticia). Responde en español, breve y concreto.",
       "Usa SOLO el contexto JSON dado. No inventes horas de reposición, proveedores, cantidades ni respuestas de clientes que no estén en el texto o el contexto.",
@@ -34,24 +47,50 @@ export const adviseOperation = createServerFn({ method: "POST" })
       "Si falta stock (null) o una fuente, dilo en uncertainties y no afirmes disponibilidad.",
       "nextStep: una acción concreta con responsable (Diego operaciones, Sofía ventas). Nunca digas que algo se envió, entregó o confirmó: son recomendaciones que una persona debe aprobar.",
     ].join(" ");
+
     try {
-      const res = await generateResponse({
-        model: "openai/gpt-6-astra",
-        instructions,
-        input: [{ role: "user", content: `Tipo: ${data.kind === "pedido" ? "pedido o cambio de pedido" : "actualización de proveedor"}\nDescripción del equipo: ${data.description}\nContexto (escenario 28/11/2026 09:00): ${JSON.stringify(data.context)}\nDevuelve JSON.` }],
-        text: { format: { type: "json_schema", name: "recomendacion", schema, strict: true } },
+      const response = await fetch(GATEWAY_URL, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          messages: [
+            { role: "system", content: instructions },
+            {
+              role: "user",
+              content: `Tipo: ${data.kind === "pedido" ? "pedido o cambio de pedido" : "actualización de proveedor"}\nDescripción del equipo: ${data.description}\nContexto (escenario 28/11/2026 09:00): ${JSON.stringify(data.context)}\nDevuelve JSON.`,
+            },
+          ],
+          response_format: {
+            type: "json_schema",
+            json_schema: { name: "recomendacion", schema, strict: true },
+          },
+        }),
       });
-      let raw = "";
-      for (const item of res.output ?? []) {
-        if (item.type === "message") for (const c of item.content) if (c.type === "output_text") raw += c.text;
+
+      if (response.status === 402 || response.status === 403) {
+        return { ok: false, error: "No hay créditos o permisos disponibles en Vercel AI Gateway." };
       }
+      if (response.status === 429) {
+        return { ok: false, error: "Hay demasiadas solicitudes ahora. Inténtalo en un momento." };
+      }
+      if (!response.ok) {
+        return { ok: false, error: "El modelo no pudo responder. Inténtalo de nuevo." };
+      }
+
+      const payload = (await response.json()) as {
+        choices?: Array<{ message?: { content?: string | null } }>;
+      };
+      const raw = payload.choices?.[0]?.message?.content ?? "";
       const parsed = Recommendation.safeParse(JSON.parse(raw));
-      if (!parsed.success) return { ok: false, error: "El modelo devolvió una recomendación incompleta o con un formato inesperado. Vuelve a intentarlo." };
+      if (!parsed.success) {
+        return { ok: false, error: "El modelo devolvió una recomendación incompleta o con un formato inesperado. Vuelve a intentarlo." };
+      }
       return { ok: true, ...parsed.data };
-    } catch (e) {
-      if (e instanceof PaymentRequiredError) return { ok: false, error: "No hay créditos de IA disponibles en el espacio de trabajo." };
-      if (e instanceof RateLimitError) return { ok: false, error: "Hay demasiadas solicitudes ahora. Inténtalo en un momento." };
-      if (e instanceof GatewayError) return { ok: false, error: "El modelo no pudo responder. Inténtalo de nuevo." };
+    } catch {
       return { ok: false, error: "No se pudo interpretar la respuesta del modelo." };
     }
   });

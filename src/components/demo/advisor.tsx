@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Sparkles } from "lucide-react";
@@ -35,7 +36,7 @@ export function Advisor() {
   return (
     <section className="space-y-4 rounded-lg border bg-card p-4" aria-labelledby="adv-title">
       <div className="flex items-center gap-2"><Avatar name="Bolete" /><h2 id="adv-title" className="font-semibold">Analizar con IA</h2></div>
-      <p className="text-sm text-muted-foreground">Describe un pedido o una novedad de proveedor. Bolete usa un modelo de IA con el estado actual de la demo para recomendar el siguiente paso. Es una recomendación: no cambia pedidos ni reservas.</p>
+      <p className="text-sm text-muted-foreground">Describe un pedido o una novedad de proveedor. Bolete consulta Vercel AI Gateway en el servidor con el estado actual de la demo para recomendar el siguiente paso. Es una recomendación: no cambia pedidos ni reservas.</p>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Tipo de descripción">
         {(["pedido", "proveedor"] as const).map((k) => (
           <Button key={k} type="button" size="sm" variant={kind === k ? "default" : "outline"} aria-pressed={kind === k} onClick={() => { setKind(k); setText(EXAMPLES[k]); }}>
@@ -52,7 +53,19 @@ export function Advisor() {
       {!state.sources.drive && <p className="text-xs text-muted-foreground">Falta Drive operaciones: el análisis no podrá evaluar stock ni horarios.</p>}
       <div aria-live="polite">
         {m.isError && <p className="text-sm text-destructive">No se pudo completar el análisis. Inténtalo de nuevo.</p>}
-        {r && !r.ok && <p className="text-sm text-destructive">{r.error}</p>}
+        {r && !r.ok && (
+          r.missingKey ? (
+            <div className="space-y-2 rounded-md border border-dashed bg-background p-3 text-sm">
+              <p>{r.error}</p>
+              <div className="flex flex-wrap gap-3 text-xs">
+                <Link to="/inicio" className="underline focus-visible:outline-2 focus-visible:outline-ring">Continuar con Pregunta a Bolete en Inicio</Link>
+                <Link to="/pedidos/$id" params={{ id: "P-101" }} className="underline focus-visible:outline-2 focus-visible:outline-ring">Abrir pedido P-101</Link>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-destructive">{r.error}</p>
+          )
+        )}
         {r && r.ok && (
           <div className="space-y-3 rounded-md bg-background p-3 text-sm">
             <p className="text-xs font-medium text-muted-foreground">Riesgo estimado: {r.risk} · generado por IA, revisa antes de actuar</p>

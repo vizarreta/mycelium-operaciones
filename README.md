@@ -13,6 +13,33 @@ bun run dev --host 127.0.0.1 --port 5173
 
 Abre [la demo local](http://127.0.0.1:5173). Si Vite anuncia otro puerto, usa la dirección que muestre en la terminal.
 
+## Publicar en Vercel
+
+1. Sube los cambios al repositorio de GitHub. En Vercel, abre **Add New → Project** e importa `mycelium-operaciones`.
+2. Usa la raíz del repositorio y el preset **TanStack Start**. Deja el directorio de salida en su valor automático. `vercel.json` configura la instalación con Bun, el comando de build y el preset de Nitro para Vercel. El proyecto usa Node.js 24.
+3. Pulsa **Deploy**. Abre la URL HTTPS y prueba una recarga directa de `/pedidos/P-101`. Vercel sirve los archivos de la PWA y la función que renderiza las rutas y atiende al asesor.
+
+### Activar el asesor de IA
+
+**Pregunta a Bolete** consulta los datos ficticios del pedido y funciona sin credenciales. **Analizar con IA**, en `/asistente`, envía la descripción y el contexto disponible a un modelo a través de Vercel AI Gateway. La respuesta es una recomendación que revisa una persona.
+
+Para activar el asesor, crea una clave en **Vercel → AI Gateway → API Keys**. Guárdala en **Project → Settings → Environment Variables** como `AI_GATEWAY_API_KEY` para los entornos donde lo usarás. Si ya desplegaste, ejecuta **Redeploy**. La clave es exclusiva del servidor. Con la variable vacía, el botón explica cómo continuar con Bolete.
+
+El modelo predeterminado es `openai/gpt-4.1-mini`. Puedes definir `AI_GATEWAY_MODEL` con el ID de otro modelo habilitado en tu cuenta que admita salidas estructuradas. Consulta [los modelos y créditos disponibles en Vercel](https://vercel.com/docs/ai-gateway/pricing).
+
+## Instalar la PWA
+
+Abre la URL HTTPS de la demo. En Chrome o Edge, elige **Instalar aplicación** en el menú del navegador. En Safari de iPhone, pulsa **Compartir → Añadir a pantalla de inicio**.
+
+El service worker se activa en la compilación de producción. Después de la primera visita con conexión, si vuelves a abrir o recargar la app sin red, verás una página con el botón **Reintentar**. Al reconectar, volverás a la dirección que intentabas abrir. El avance se guarda en `localStorage` del navegador y del dominio utilizados. Para probarlo en tu equipo:
+
+```sh
+bun run build
+bun run preview --host 127.0.0.1 --port 4173
+```
+
+Abre [la vista previa](http://127.0.0.1:4173). En DevTools, revisa **Application → Manifest** y comprueba que el worker figure como activo en **Service Workers**. Activa **Offline**, recarga y prueba **Reintentar** después de restablecer la red.
+
 ## Recorrido de tres minutos
 
 1. Completa el perfil (nombre, selector visual de rol sin autenticación real y objetivo **Priorizar entregas**). Carga las muestras de WhatsApp y Drive. En el mapa, abre **W-101**, **D-101** y **D-102** para contrastar promesa, inventario y horario, y comprueba que las áreas restringidas quedan como **Solicitud pendiente**.
@@ -33,5 +60,3 @@ bun run build
 ```
 
 > En Windows con checkout en CRLF, Prettier dentro de `bun run lint` puede reportar `Delete ␍`; para revisar reglas de ESLint sin formato de salto de línea ejecuta `bun x eslint . --rule "prettier/prettier: off"`.
-
-**Pregunta a Bolete** usa las reglas locales de la demo. **Analizar con IA** (`/asistente`) es opcional, requiere acceso a `@lovable.dev/ai-gateway` configurado en el servidor (`LOVABLE_API_KEY`), solo devuelve recomendaciones validadas con Zod y nunca muta pedidos ni reservas.

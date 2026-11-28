@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Mycelium Operaciones demo
+- This version builds with standard TanStack Start and Nitro. Its deployment target and optional AI provider are Vercel. The Lovable block above documents the original editor connection.
 - All demo state lives in one reducer-style store (src/lib/demo/store.tsx) persisted to localStorage; pure rules in src/lib/demo/logic.ts with tests in src/test/demo-logic.test.ts. Why: every screen must stay consistent and reservations must be idempotent.
-- Scripted Bolete answers come from the fixed dataset in src/lib/demo/data.ts; the only model call is the "Analizar con IA" advisor (src/lib/ai-advisor.functions.ts, AI Gateway SDK, Responses + strict json_schema), which only recommends and never mutates demo state. Why: fictitious-data demo where humans approve every change.
+- Scripted Bolete answers come from the fixed dataset in src/lib/demo/data.ts. Only "Analizar con IA" calls Vercel AI Gateway from src/lib/ai-advisor.functions.ts with a server-side credential and a strict JSON schema. The advisor recommends actions. Humans approve changes to the demo.
 - Scenario clock is fixed (28/11/2026 09:00 Lima) and advances only per recorded action. Why: demo must not follow the real clock.

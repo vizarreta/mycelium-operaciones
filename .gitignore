@@ -11,6 +11,10 @@ node_modules
 dist
 dist-ssr
 .output
+.vercel/
+.env
+.env.*
+!.env.example
 .vinxi
 .tanstack/**
 .nitro

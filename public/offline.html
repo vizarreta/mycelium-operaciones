@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#556746" />
+    <title>Sin conexión · Mycelium Operaciones</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 1.5rem;
+        background: #FBF9F6;
+        color: #15140F;
+        font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+        line-height: 1.5;
+      }
+      .card {
+        width: 100%;
+        max-width: 28rem;
+        background: #F6F2EB;
+        border: 1px solid #E2DDD2;
+        border-radius: 0.75rem;
+        padding: 1.5rem;
+      }
+      .badge {
+        display: inline-block;
+        margin-bottom: 0.75rem;
+        padding: 0.2rem 0.65rem;
+        border-radius: 9999px;
+        background: #E4EAD9;
+        color: #2E3B23;
+        font-size: 0.75rem;
+        font-weight: 600;
+      }
+      h1 {
+        margin: 0 0 0.5rem;
+        font-size: 1.25rem;
+        font-weight: 600;
+      }
+      p {
+        margin: 0 0 1rem;
+        font-size: 0.9375rem;
+        color: #4B483F;
+      }
+      .status {
+        min-height: 1.25rem;
+        font-size: 0.875rem;
+        color: #7D3B2B;
+      }
+      button {
+        appearance: none;
+        border: 0;
+        border-radius: 0.5rem;
+        background: #556746;
+        color: #FBF9F6;
+        padding: 0.625rem 1.125rem;
+        font: inherit;
+        font-size: 0.9375rem;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      button:hover { opacity: 0.92; }
+      button:disabled { opacity: 0.6; cursor: wait; }
+      button:focus-visible {
+        outline: 2px solid #556746;
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <span class="badge">Demo · datos ficticios</span>
+      <h1>Sin conexión en este momento</h1>
+      <p>
+        Mycelium Operaciones necesita conexión para recargar esta vista desde el servidor. Los cambios de la demo guardados en este navegador permanecen en <code>localStorage</code>.
+      </p>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <button id="retry-btn" type="button">Reintentar</button>
+    </main>
+    <script>
+      (function () {
+        var btn = document.getElementById("retry-btn");
+        var status = document.getElementById("status");
+        var params = new URLSearchParams(window.location.search);
+        var from = params.get("from");
+        var target = "/";
+        if (from && from.startsWith("/") && !from.startsWith("//")) {
+          target = from;
+        } else if (window.location.pathname !== "/offline.html") {
+          target = window.location.pathname + window.location.search + window.location.hash;
+        }
+
+        btn.addEventListener("click", function () {
+          btn.disabled = true;
+          status.textContent = "Comprobando conexión…";
+          fetch(target, {
+            method: "GET",
+            cache: "no-store",
+            headers: { "x-offline-probe": "1" },
+          })
+            .then(function () {
+              window.location.replace(target);
+            })
+            .catch(function () {
+              btn.disabled = false;
+              status.textContent = "Todavía sin conexión. Restablece la red y vuelve a pulsar Reintentar.";
+            });
+        });
+      })();
+    </script>
+  </body>
+</html>
