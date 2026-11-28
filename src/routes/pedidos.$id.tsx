@@ -49,9 +49,8 @@ function Body({ id }: { id: string }) {
         </div>
       </div>
       {e.issues.length > 0 && <div className="rounded-lg border-l-4 border-warning bg-card p-4 text-sm"><p className="font-medium">Según los registros disponibles:</p><ul className="mt-1 list-disc pl-5">{e.issues.map((i) => <li key={i}>{i}</li>)}</ul><p className="mt-2 text-xs text-muted-foreground">Una diferencia de horario a las 09:00 no significa un retraso consumado.</p></div>}
-      {o.status === "acuerdo_actualizado" && <p className="rounded-lg bg-primary/10 p-4 text-sm text-primary">Acuerdo actualizado; entrega pendiente. La discrepancia queda resuelta según los datos del escenario.</p>}
       {id === "P-101" && <P101Flow />}
-      {id !== "P-101" && <ChangeForm id={id} />}
+      {id !== "P-101" && <ChangeForm key={id} id={id} />}
       <AskBolete />
     </div>
   );

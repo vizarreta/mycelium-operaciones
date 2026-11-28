@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { approveDraft, checkChange, confirmChange, confirmP101, evaluateOrder, getOrder, initialState, simulateResponse, answerQuestion } from "@/lib/demo/logic";
+import { approveDraft, checkChange, confirmChange, confirmP101, evaluateOrder, getOrder, initialState, simulateResponse, answerQuestion, availableSources, buildHandoff, exportContext, p101Progress, requestAccess, saveHandoff } from "@/lib/demo/logic";
+import { P101_DRAFTS, P101_TERMS } from "@/lib/demo/data";
 
 const loaded = () => ({ ...initialState(), sources: { whatsapp: true, drive: true } });
 
@@ -52,4 +53,73 @@ describe("P-102", () => {
 
 it("reposición sin fuente no inventa hora", () => {
   expect(answerQuestion(loaded(), "¿A qué hora llega la reposición?").text).toBe("No hay una hora de reposición confirmada en las fuentes disponibles.");
+});
+
+describe("coherencia entre pantallas", () => {
+  it("permite cambiar la redacción y conserva las condiciones aprobadas", () => {
+    for (const draft of P101_DRAFTS) {
+      const s = loaded();
+      s.p101.draft = draft;
+      const approved = approveDraft(s, "Diego");
+      expect(approved.events[0]?.after).toBe(draft);
+      expect(draft.includes(P101_TERMS)).toBe(true);
+      expect(approved.orders).toBe(s.orders);
+    }
+    const legacy = loaded();
+    legacy.p101.draft = "Propongo 12 sacos a las 16:00.";
+    expect(approveDraft(legacy, "Diego")).toBe(legacy);
+  });
+
+  it("muestra una sola etapa desde el borrador hasta la entrega pendiente", () => {
+    const draft = loaded();
+    const waiting = approveDraft(draft, "Diego");
+    const review = simulateResponse(waiting, "accept");
+    const confirmed = confirmP101(review, "Diego");
+    const kept = simulateResponse(waiting, "keep");
+    for (const s of [draft, waiting, review, confirmed, kept]) {
+      expect(buildHandoff(s)[0]?.text.includes(p101Progress(s).text)).toBe(true);
+    }
+    expect([draft, waiting, review, confirmed, kept].map((s) => p101Progress(s).stage)).toEqual(["draft", "waiting", "review", "confirmed", "kept"]);
+    expect(buildHandoff(review)[0]?.refs.includes("W-102")).toBe(true);
+    expect(getOrder(review, "P-101")?.qty).toBe(40);
+    const partial = { ...review, sources: { whatsapp: false, drive: false } };
+    expect(buildHandoff(partial)[0]?.text.includes(p101Progress(review).text)).toBe(true);
+    expect(confirmP101(partial, "Diego")).toBe(partial);
+  });
+
+  it("fecha W-102 en el momento de respuesta y avanza una vez por relevo", () => {
+    let s = loaded();
+    for (const area of ["Costos", "Nómina", "Documentos personales"]) s = requestAccess(s, area, "Diego");
+    s = simulateResponse(approveDraft(s, "Diego"), "accept");
+    expect(s.events.at(-1)?.at).toBe("28/11/2026 09:25");
+    expect(availableSources(s).find((source) => source.id === "W-102")?.date).toBe(s.events.at(-1)?.at);
+    s = saveHandoff(s, "Diego");
+    expect(s.handoffs[0]?.at).toBe("28/11/2026 09:30");
+    expect(s.events.at(-1)?.at).toBe(s.handoffs[0]?.at);
+    expect(confirmP101(s, "Diego").events.at(-1)?.at).toBe("28/11/2026 09:35");
+  });
+
+  it("exporta solo pedidos respaldados y conserva las decisiones históricas", () => {
+    expect(exportContext(initialState()).pedidos).toEqual([]);
+    const s = loaded();
+    expect(exportContext(s).pedidos).toHaveLength(3);
+    s.sources.drive = false;
+    expect(exportContext(s).pedidos).toEqual([{ id: "P-101", client: "Hotel Casa Verde", qty: 40, committed: "11:00" }]);
+    const confirmed = confirmP101(simulateResponse(approveDraft(loaded(), "Diego"), "accept"), "Diego");
+    confirmed.sources = { whatsapp: false, drive: false };
+    const json = exportContext(confirmed);
+    expect(json.pedidos).toEqual([{ id: "P-101", client: "Hotel Casa Verde", qty: 24, committed: "14:00" }]);
+    expect(json.decisionesConfirmadas).toHaveLength(1);
+    expect(json.fuentesDisponibles.map((source) => source.id)).toEqual(["W-102"]);
+  });
+
+  it("evalúa el total solicitado y pide aclaración para un aumento ambiguo", () => {
+    const s = loaded();
+    expect(answerQuestion(s, "¿Puedo cambiar P-102 a 40 bolsas?").text.includes("Faltan 5")).toBe(true);
+    expect(answerQuestion(s, "Café Altura quiere aumentar de 20 a 30 bolsas").text.includes("quedar en 30")).toBe(true);
+    expect(answerQuestion(s, "Cambiar P102 a -5 bolsas").text.includes("entero positivo")).toBe(true);
+    for (const q of ["¿Disponibilidad P-102?", "¿P-102 puede subir 5 bolsas más?", "¿20 o 40 bolsas para Café Altura?"]) {
+      expect(answerQuestion(s, q).changeOrderId).toBe("P-102");
+    }
+  });
 });

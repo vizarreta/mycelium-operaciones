@@ -2,14 +2,15 @@ import { useState } from "react";
 import { FileText, AlertTriangle } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useDemo } from "@/lib/demo/store";
-import { isSourceAvailable, sourceById } from "@/lib/demo/logic";
+import { availableSources, sourceById } from "@/lib/demo/logic";
 
 export function EvidenceChip({ id }: { id: string }) {
   const { state } = useDemo();
   const [open, setOpen] = useState(false);
-  const src = sourceById(id);
+  const available = availableSources(state).find((s) => s.id === id);
+  const src = available ?? sourceById(id);
   if (!src) return null;
-  const ok = isSourceAvailable(state, id);
+  const ok = !!available;
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-ring ${ok ? "border-primary/40 bg-primary/10 text-primary" : "border-dashed border-muted-foreground/50 text-muted-foreground"}`}>

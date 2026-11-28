@@ -11,28 +11,17 @@ const Input = z.object({
   }),
 });
 
-export interface AdvisorResult {
-  ok: true;
-  nextStep: string;
-  inventoryImpact: string;
-  affected: { sku: string; change: string }[];
-  risk: "bajo" | "medio" | "alto";
-  uncertainties: string[];
-}
+const Recommendation = z.strictObject({
+  nextStep: z.string(),
+  inventoryImpact: z.string(),
+  affected: z.array(z.strictObject({ sku: z.string(), change: z.string() })),
+  risk: z.enum(["bajo", "medio", "alto"]),
+  uncertainties: z.array(z.string()),
+});
+export type AdvisorResult = { ok: true } & z.infer<typeof Recommendation>;
 export type AdvisorResponse = AdvisorResult | { ok: false; error: string };
 
-const schema = {
-  type: "object",
-  additionalProperties: false,
-  required: ["nextStep", "inventoryImpact", "affected", "risk", "uncertainties"],
-  properties: {
-    nextStep: { type: "string" },
-    inventoryImpact: { type: "string" },
-    affected: { type: "array", items: { type: "object", additionalProperties: false, required: ["sku", "change"], properties: { sku: { type: "string" }, change: { type: "string" } } } },
-    risk: { type: "string", enum: ["bajo", "medio", "alto"] },
-    uncertainties: { type: "array", items: { type: "string" } },
-  },
-} as const;
+const { $schema: _dialect, ...schema } = z.toJSONSchema(Recommendation);
 
 export const adviseOperation = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => Input.parse(d))
@@ -56,10 +45,10 @@ export const adviseOperation = createServerFn({ method: "POST" })
       for (const item of res.output ?? []) {
         if (item.type === "message") for (const c of item.content) if (c.type === "output_text") raw += c.text;
       }
-      const parsed = JSON.parse(raw) as Omit<AdvisorResult, "ok">;
-      return { ok: true, ...parsed };
+      const parsed = Recommendation.safeParse(JSON.parse(raw));
+      if (!parsed.success) return { ok: false, error: "El modelo devolvió una recomendación incompleta o con un formato inesperado. Vuelve a intentarlo." };
+      return { ok: true, ...parsed.data };
     } catch (e) {
-      console.error("adviseOperation failed", e);
       if (e instanceof PaymentRequiredError) return { ok: false, error: "No hay créditos de IA disponibles en el espacio de trabajo." };
       if (e instanceof RateLimitError) return { ok: false, error: "Hay demasiadas solicitudes ahora. Inténtalo en un momento." };
       if (e instanceof GatewayError) return { ok: false, error: "El modelo no pudo responder. Inténtalo de nuevo." };

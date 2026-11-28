@@ -69,6 +69,18 @@ export const BASE_SOURCES: Source[] = [
   },
 ];
 
+export const P101_OFFER = { qty: 24, committed: "14:00", cancelled: 16 } as const;
+export const P101_TERMS = `${P101_OFFER.qty} sacos a las ${P101_OFFER.committed} y cancelar los otros ${P101_OFFER.cancelled}`;
+export const DRAFT_OPENINGS = [
+  "Hola, Paula. Revisamos tu pedido con el equipo de operaciones.",
+  "Buenos días, Paula. Encontramos una diferencia entre lo prometido y lo disponible.",
+  "Hola, Paula. Gracias por esperar mientras verificábamos tu entrega.",
+] as const;
+export const P101_DRAFTS = DRAFT_OPENINGS.map(
+  (opening) => `${opening} ¿Te parece bien recibir ${P101_TERMS}? Esperamos tu confirmación.`,
+);
+export const DEFAULT_DRAFT = P101_DRAFTS[0]!;
+
 export const W102: Source = {
   id: "W-102",
   title: "Respuesta simulada de Paula · Hotel Casa Verde",
@@ -76,7 +88,7 @@ export const W102: Source = {
   group: "sim",
   date: "28/11/2026 09:15",
   owner: "Paula (cliente ficticia)",
-  excerpt: "Paula: “Acepto 24 sacos a las 14:00; cancela los otros 16”.",
+  excerpt: `Paula: “Acepto recibir ${P101_TERMS}”.`,
 };
 
 export type OrderStatus = "abierto" | "acuerdo_actualizado";
@@ -104,9 +116,6 @@ export const BASE_ORDERS: Order[] = [
 ];
 
 export const BASE_STOCK: Record<Sku, number> = { "HI-25": 24, "CO-1": 35, "HP-25": 30 };
-
-export const DEFAULT_DRAFT =
-  "Hola, Paula. Al revisar tu pedido encontramos una diferencia con lo acordado: el registro muestra 24 sacos disponibles y la entrega prevista es a las 14:00. ¿Te servirían 24 sacos en ese horario? Los otros 16 necesitan una alternativa que todavía debemos confirmar. Esperamos tu respuesta antes de cambiar el pedido.";
 
 export const PAINS = ["Buscar acuerdos", "Coordinar entregas", "Entregar el turno"] as const;
 export const GOALS = [

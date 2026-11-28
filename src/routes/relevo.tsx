@@ -36,7 +36,7 @@ function Body() {
           <Button onClick={() => update((s) => saveHandoff(s, s.profile.name))}><Save className="size-4" aria-hidden />Guardar relevo</Button>
           <Button variant="outline" onClick={exportJson}><Download className="size-4" aria-hidden />Exportar contexto</Button>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">El contexto se conserva para que otras herramientas puedan utilizarlo. Archivo de demo con datos ficticios; no es una integración con ninguna IA.</p>
+        <p className="mt-2 text-xs text-muted-foreground">El JSON incluye las fuentes disponibles y el historial de la sesión. Revisa los nombres y el texto que ingresaste antes de compartirlo.</p>
       </section>
       <section className="rounded-lg border bg-card p-4 text-sm">
         <Button variant="secondary" onClick={() => setAskRepo(true)}>¿A qué hora llega la reposición de harina integral?</Button>

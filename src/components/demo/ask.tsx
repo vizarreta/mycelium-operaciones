@@ -1,16 +1,18 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDemo } from "@/lib/demo/store";
-import { answerQuestion, SUGGESTED_QUESTIONS, type Answer } from "@/lib/demo/logic";
+import { answerQuestion, SUGGESTED_QUESTIONS } from "@/lib/demo/logic";
 import { Avatar } from "./shell";
 import { Refs } from "./evidence";
 
 export function AskBolete({ onAnswer }: { onAnswer?: (q: string) => void }) {
   const { state } = useDemo();
   const [q, setQ] = useState("");
-  const [a, setA] = useState<{ q: string; a: Answer } | null>(null);
-  const ask = (text: string) => { if (!text.trim()) return; setA({ q: text, a: answerQuestion(state, text) }); onAnswer?.(text); };
+  const [question, setQuestion] = useState("");
+  const answer = question ? answerQuestion(state, question) : null;
+  const ask = (text: string) => { if (!text.trim()) return; setQuestion(text); onAnswer?.(text); };
   return (
     <section className="rounded-lg border bg-card p-4" aria-labelledby="ask-title">
       <div className="mb-3 flex items-center gap-2"><Avatar name="Bolete" /><h2 id="ask-title" className="font-semibold">Pregunta a Bolete</h2></div>
@@ -22,11 +24,12 @@ export function AskBolete({ onAnswer }: { onAnswer?: (q: string) => void }) {
         <Input id="ask" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Escribe tu pregunta" className="bg-background" />
         <Button type="submit">Preguntar</Button>
       </form>
-      {a && (
+      {answer && (
         <div className="mt-4 space-y-2 rounded-md bg-background p-3 text-sm" aria-live="polite">
-          <p className="text-muted-foreground">“{a.q}”</p>
-          <p>{a.a.text}</p>
-          <Refs ids={a.a.refs} />
+          <p className="text-muted-foreground">“{question}”</p>
+          <p>{answer.text}</p>
+          {answer.changeOrderId && <Link to="/pedidos/$id" params={{ id: answer.changeOrderId }} hash="cambio-cantidad" className="underline">Abrir formulario de Café Altura</Link>}
+          <Refs ids={answer.refs} />
         </div>
       )}
     </section>

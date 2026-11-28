@@ -17,7 +17,7 @@ export function ChangeForm({ id }: { id: string }) {
   const unit = PRODUCTS[o.sku].unit;
   const same = o.qty === qty && o.reserved === qty;
   return (
-    <section className="space-y-3 rounded-lg border bg-card p-4" aria-label="Evaluar un cambio">
+    <section id="cambio-cantidad" className="space-y-3 rounded-lg border bg-card p-4" aria-label="Evaluar un cambio">
       <h2 className="font-semibold">Evaluar un cambio de cantidad</h2>
       <p className="text-sm text-muted-foreground">Cantidad actual {o.qty} · compromiso {o.committed} · entrega prevista {state.sources.drive ? o.scheduled : "falta fuente"} · reserva actual {o.reserved}</p>
       <div className="flex flex-wrap items-end gap-3">

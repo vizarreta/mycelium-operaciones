@@ -5,7 +5,7 @@ import { Refs } from "@/components/demo/evidence";
 import { riskKind } from "@/components/demo/order-status";
 import { Button } from "@/components/ui/button";
 import { useDemo } from "@/lib/demo/store";
-import { evaluateOrder } from "@/lib/demo/logic";
+import { evaluateOrder, p101Progress } from "@/lib/demo/logic";
 import { PRODUCTS } from "@/lib/demo/data";
 
 export const Route = createFileRoute("/inicio")({
@@ -22,11 +22,12 @@ function Body() {
   const evals = state.orders.map((o) => ({ o, e: evaluateOrder(state, o) }));
   const risky = evals.filter((x) => x.e.issues.length);
   const unevaluated = evals.filter((x) => !x.e.evaluable).length;
-  const p = state.p101;
-  const decisions: { t: string; to: "/pedidos/$id" | "/relevo"; id?: string }[] = [];
-  if (risky.some((x) => x.o.id === "P-101")) decisions.push({ t: p.draftApproved ? (p.response === "keep" ? "Hotel Casa Verde mantiene el pedido: atender tarea interna" : "Borrador aprobado: pendiente de respuesta de Paula") : "Hotel Casa Verde: preparar propuesta para Paula", to: "/pedidos/$id", id: "P-101" });
-  if (p.response === "accept" && !p.confirmed) decisions.push({ t: "Revisar y confirmar el nuevo acuerdo de Hotel Casa Verde", to: "/pedidos/$id", id: "P-101" });
-  for (const t of state.tasks) decisions.push({ t: `Tarea: ${t.title}`, to: "/pedidos/$id", id: "P-101" });
+  const progress = p101Progress(state);
+  const decisions: { t: string; to: "/pedidos/$id" | "/relevo" }[] = [];
+  if ((progress.stage === "draft" && risky.some((x) => x.o.id === "P-101")) || progress.stage === "waiting" || progress.stage === "review") {
+    decisions.push({ t: `Hotel Casa Verde · ${progress.text}`, to: "/pedidos/$id" });
+  }
+  for (const task of state.tasks) decisions.push({ t: `Tarea: ${task.title}`, to: task.id === "task-p101-keep" ? "/pedidos/$id" : "/relevo" });
   const actions = [
     { id: "priorizar", label: "Priorizar entregas", to: "/pedidos/$id" as const, params: { id: "P-101" } },
     { id: "cambio", label: "Revisar un cambio", to: "/pedidos/$id" as const, params: { id: "P-102" } },
@@ -47,7 +48,7 @@ function Body() {
       <section className="rounded-lg border bg-card p-4">
         <h2 className="mb-3 font-semibold">Bandeja de decisiones</h2>
         {decisions.length === 0 ? <p className="text-sm text-muted-foreground">No hay decisiones pendientes.</p> : (
-          <ul className="space-y-2">{decisions.map((d) => <li key={d.t} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-background p-3 text-sm"><span className="min-w-0">{d.t}</span><Button size="sm" variant="outline" asChild><Link to="/pedidos/$id" params={{ id: d.id ?? "P-101" }}>Abrir</Link></Button></li>)}</ul>
+          <ul className="space-y-2">{decisions.map((d) => <li key={d.t} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-background p-3 text-sm"><span className="min-w-0">{d.t}</span><Button size="sm" variant="outline" asChild>{d.to === "/relevo" ? <Link to="/relevo">Abrir</Link> : <Link to="/pedidos/$id" params={{ id: "P-101" }}>Abrir</Link>}</Button></li>)}</ul>
         )}
       </section>
       <section className="space-y-2">

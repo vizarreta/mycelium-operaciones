@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -64,26 +63,33 @@ function mapItems(s: DemoState) {
   ];
 }
 
-export function Onboarding() {
+export function Onboarding({ onFinish }: { onFinish: (to: "/inicio" | "/pedidos/$id") => void }) {
   const { state, update } = useDemo();
-  const navigate = useNavigate();
   const step = state.step;
-  const [err, setErr] = useState("");
+  const [checkProfile, setCheckProfile] = useState(false);
   const p = state.profile;
   const setP = (patch: Partial<typeof p>) => update((s) => ({ ...s, profile: { ...s.profile, ...patch } }));
   const go = (n: number) => update((s) => ({ ...s, step: n }));
+  const validateProfile = () => {
+    const valid = !!(p.name.trim() && p.role.trim());
+    setCheckProfile(!valid);
+    if (!valid) go(0);
+    return valid;
+  };
   const next = () => {
-    if (step === 0 && !p.name.trim()) { setErr("Escribe tu nombre para continuar."); return; }
-    setErr(""); go(step + 1);
+    if (step === 0 && !validateProfile()) return;
+    go(step + 1);
   };
   const finish = (to: "/inicio" | "/pedidos/$id") => {
+    if (!validateProfile()) return;
+    onFinish(to);
     update((s) => ({ ...s, onboarded: true }));
-    if (to === "/inicio") void navigate({ to }); else void navigate({ to, params: { id: "P-101" } });
   };
   const explore = () => {
+    if (!validateProfile()) return;
+    onFinish("/inicio");
     update((s) => ({ ...s, onboarded: true, sources: { whatsapp: true, drive: true }, step: 3 }));
     toast("Ejemplo cargado: se usaron las muestras de WhatsApp comercial y Drive operaciones (datos ficticios).");
-    void navigate({ to: "/inicio" });
   };
   const both = state.sources.whatsapp && state.sources.drive;
 
@@ -112,12 +118,13 @@ export function Onboarding() {
           <section className="space-y-5">
             <div>
               <label htmlFor="name" className="mb-1 block text-sm font-medium">¿Cómo te llamas?</label>
-              <Input id="name" value={p.name} onChange={(e) => setP({ name: e.target.value })} aria-invalid={!!err} aria-describedby="name-err" className="max-w-sm bg-card" />
-              {err && <p id="name-err" className="mt-1 text-sm text-destructive">{err}</p>}
+              <Input id="name" required value={p.name} onChange={(e) => setP({ name: e.target.value })} aria-invalid={checkProfile && !p.name.trim()} aria-describedby={checkProfile && !p.name.trim() ? "name-err" : undefined} className="max-w-sm bg-card" />
+              {checkProfile && !p.name.trim() && <p id="name-err" className="mt-1 text-sm text-destructive">Escribe tu nombre para continuar.</p>}
             </div>
             <div>
               <label htmlFor="role" className="mb-1 block text-sm font-medium">¿Cuál es tu rol?</label>
-              <Input id="role" value={p.role} onChange={(e) => setP({ role: e.target.value })} className="max-w-sm bg-card" />
+              <Input id="role" required value={p.role} onChange={(e) => setP({ role: e.target.value })} aria-invalid={checkProfile && !p.role.trim()} aria-describedby={checkProfile && !p.role.trim() ? "role-err" : undefined} className="max-w-sm bg-card" />
+              {checkProfile && !p.role.trim() && <p id="role-err" className="mt-1 text-sm text-destructive">Escribe tu rol para continuar.</p>}
             </div>
             <fieldset><legend className="mb-2 text-sm font-medium">¿Qué te hace perder más tiempo?</legend>
               <div className="flex flex-wrap gap-2">{PAINS.map((x) => <Button key={x} type="button" variant={p.pain === x ? "default" : "outline"} aria-pressed={p.pain === x} onClick={() => setP({ pain: x })}>{x}</Button>)}</div>
@@ -201,7 +208,6 @@ export function Onboarding() {
           </div>
         </div>
         <p className="mt-6 text-center text-sm"><button type="button" onClick={explore} className="underline underline-offset-4 hover:text-primary">Explorar ejemplo</button> <span className="text-muted-foreground">(carga ambas muestras y salta el onboarding)</span></p>
-        {state.onboarded && <p className="mt-2 text-center text-sm"><Link to="/inicio" className="underline">Volver a Inicio</Link></p>}
       </main>
     </div>
   );
