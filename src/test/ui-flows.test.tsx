@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChangeForm } from "@/components/demo/change-form";
 import { P101Flow } from "@/components/demo/p101-flow";
-import { confirmChange, initialState, type DemoState } from "@/lib/demo/logic";
+import { approveDraft, confirmChange, p101Progress, simulateResponse, initialState, type DemoState } from "@/lib/demo/logic";
 import { DemoProvider } from "@/lib/demo/store";
 import { Route as FuentesRoute } from "@/routes/fuentes";
 import { Route as IndexRoute } from "@/routes/index";
@@ -155,6 +155,25 @@ describe("Flujos de interfaz", () => {
     await waitFor(() => expect(screen.getByText("P-101 · Hotel Casa Verde")).toBeInTheDocument());
     expect(screen.queryByText(/Café Altura/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Restaurante Brasa/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["draft", 0, "Paso actual", "Revisar discrepancia P-101"],
+    ["waiting", 2, "Completado", "Aprobar propuesta"],
+    ["review", 3, "Paso actual", "Confirmar el acuerdo y revisar"],
+    ["kept", 3, "Paso actual", "Revisar la tarea de Diego en Relevo"],
+  ])("la guía de Inicio muestra el hito completado y el paso actual de P-101 (etapa %s)", async (stage, currentIndex, status, label) => {
+    const base = { ...initialState(), onboarded: true, sources: { whatsapp: true, drive: true } };
+    let state: DemoState = base;
+    if (stage !== "draft") {
+      const waiting = approveDraft(base, "Diego");
+      state = stage === "review" ? simulateResponse(waiting, "accept") : simulateResponse(waiting, "keep");
+    }
+    await renderRoute("/inicio", state);
+    await waitFor(() => expect(screen.getByText(/Tu primer caso en Mycelium/)).toBeInTheDocument());
+    const labelEl = screen.getByText(label);
+    expect(labelEl.closest("li")!.textContent).toContain(status);
+    expect(screen.getByRole("status")).toHaveTextContent(p101Progress(state).text);
   });
 
   it("/pedidos/P-102 no filtra datos si falta Drive", async () => {

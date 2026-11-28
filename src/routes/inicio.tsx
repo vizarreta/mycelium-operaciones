@@ -24,6 +24,15 @@ function Body() {
   const risky = evals.filter((x) => x.e.issues.length);
   const unevaluated = evals.filter((x) => !x.e.evaluable).length;
   const progress = p101Progress(state);
+  const order = ["revisar", "aprobar", "responder", "confirmar"] as const;
+  const currentIndex = ({ draft: 0, waiting: 2, review: 3, kept: 3, confirmed: 4 } as const)[progress.stage];
+  const completedIndexes = new Set(order.slice(0, currentIndex).map((_, i) => i));
+  const MILESTONES: { id: string; label: string; to?: "/pedidos/$id" | "/relevo"; params?: { id: "P-101" } }[] = [
+    { id: "revisar", label: "Revisar discrepancia P-101", to: "/pedidos/$id", params: { id: "P-101" } },
+    { id: "aprobar", label: "Aprobar propuesta" },
+    { id: "responder", label: "Simular respuesta del cliente" },
+    { id: "confirmar", label: "Confirmar el acuerdo y revisar", to: "/relevo" },
+  ];
   const decisions: { t: string; to: "/pedidos/$id" | "/relevo" }[] = [];
   if ((progress.stage === "draft" && risky.some((x) => x.o.id === "P-101")) || progress.stage === "waiting" || progress.stage === "review") {
     decisions.push({ t: `Hotel Casa Verde · ${progress.text}`, to: "/pedidos/$id" });
@@ -41,13 +50,28 @@ function Body() {
       {!state.p101.confirmed && (
         <details className="rounded-lg border bg-card p-4" open>
           <summary className="cursor-pointer font-semibold focus-visible:outline-2">Tu primer caso en Mycelium</summary>
-          <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
-            <li><Link to="/pedidos/$id" params={{ id: "P-101" }} className="underline">Revisar discrepancia P-101</Link></li>
-            <li>Aprobar propuesta</li>
-            <li>Simular respuesta del cliente</li>
-            <li>{progress.stage === "kept" ? "Revisar la tarea de Diego en " : "Confirmar el acuerdo aceptado y revisar "}<Link className="underline" to="/relevo">Relevo</Link></li>
+          <ol className="mt-2 list-none space-y-1 pl-0 text-sm">
+            {MILESTONES.map((m, i) => {
+              const completed = completedIndexes.has(i);
+              const current = currentIndex === i;
+              const label = m.id === "confirmar" && progress.stage === "kept" ? "Revisar la tarea de Diego en Relevo" : m.label;
+              return (
+                <li key={m.id} className="flex items-start gap-2">
+                  <span className="shrink-0 text-xs">{completed ? "✓" : current ? "▶" : "○"}</span>
+                  {m.to ? (
+                    <Link to={m.to} {...(m.params ? { params: m.params } : {})} className={`underline ${current ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+                      {label} <span className="text-xs text-muted-foreground">({completed ? "Completado" : current ? "Paso actual" : "Pendiente"})</span>
+                    </Link>
+                  ) : (
+                    <span className={`${current ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+                      {label} <span className="text-xs text-muted-foreground">({completed ? "Completado" : current ? "Paso actual" : "Pendiente"})</span>
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ol>
-          <p className="mt-2 text-sm text-muted-foreground">{state.sources.drive || state.p101.draftApproved ? progress.text : "Carga Drive operaciones para evaluar el pedido."}</p>
+          <p className="mt-2 text-sm text-muted-foreground" role="status">{state.sources.drive || state.p101.draftApproved ? progress.text : "Carga Drive operaciones para evaluar el pedido."}</p>
         </details>
       )}
       <div className="grid gap-3 sm:grid-cols-3">

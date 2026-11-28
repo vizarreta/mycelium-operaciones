@@ -52,7 +52,7 @@ function Body() {
           <Button variant="outline" onClick={copySummary}><Copy className="size-4" aria-hidden />Copiar resumen de turno</Button>
           <Button variant="outline" onClick={exportJson}><Download className="size-4" aria-hidden />Exportar contexto</Button>
         </div>
-        <p role="status" className="text-sm text-muted-foreground">{copyStatus}</p>
+        {copyStatus && <p role="status" className="mt-3 text-sm text-muted-foreground">{copyStatus}</p>}
         <p className="mt-2 text-xs text-muted-foreground">El contexto se conserva para que otras herramientas puedan utilizarlo.</p>
         <p className="mt-1 text-xs text-muted-foreground">Demo con datos ficticios. El JSON excluye datos restringidos (costos, nómina y documentos personales); revisa los nombres y el texto que hayas escrito antes de compartirlo.</p>
       </section>

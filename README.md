@@ -13,6 +13,8 @@ bun run dev --host 127.0.0.1 --port 5173
 
 Abre [la demo local](http://127.0.0.1:5173). Si Vite anuncia otro puerto, usa la dirección que muestre en la terminal.
 
+Copia `.env.example` a `.env` solo si vas a usar el asesor de IA (Vercel AI Gateway); el resto de la demo funciona sin claves.
+
 ## Publicar en Vercel
 
 1. Sube los cambios al repositorio de GitHub. En Vercel, abre **Add New → Project** e importa `mycelium-operaciones`.
@@ -26,6 +28,14 @@ Abre [la demo local](http://127.0.0.1:5173). Si Vite anuncia otro puerto, usa la
 Para activar el asesor, crea una clave en **Vercel → AI Gateway → API Keys**. Guárdala en **Project → Settings → Environment Variables** como `AI_GATEWAY_API_KEY` para los entornos donde lo usarás. Si ya desplegaste, ejecuta **Redeploy**. La clave es exclusiva del servidor. Con la variable vacía, el botón explica cómo continuar con Bolete.
 
 El modelo predeterminado es `openai/gpt-4.1-mini`. Puedes definir `AI_GATEWAY_MODEL` con el ID de otro modelo habilitado en tu cuenta que admita salidas estructuradas. Consulta [los modelos y créditos disponibles en Vercel](https://vercel.com/docs/ai-gateway/pricing).
+
+## ¿Qué funciona sin claves y qué usa la IA
+
+Todo el recorrido de la demo (onboarding, P-101, P-102, Memoria, Fuentes, Relevo, exportación de contexto y PWA offline) funciona al 100 % en local con `localStorage` y no necesita `AI_GATEWAY_API_KEY` ni ninguna credencial.
+
+Solo "Analizar con IA" (`/asistente`) envía el contexto a Vercel AI Gateway y requiere `AI_GATEWAY_API_KEY` configurada en el servidor (Vercel). Con la variable vacía, el asesor explica cómo continuar con Pregunta a Bolete, que sigue siendo local.
+
+Copia `.env.example` a `.env` solo si vas a usar el asesor de IA; `.env` no se sube al repositorio.
 
 ## Instalar la PWA
 
