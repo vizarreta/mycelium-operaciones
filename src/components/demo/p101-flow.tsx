@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useDemo } from "@/lib/demo/store";
 import { approveDraft, checkChange, confirmP101, p101Progress, simulateResponse } from "@/lib/demo/logic";
 import { composeP101Draft, DRAFT_OPENINGS, extractDraftOpening, P101_TERMS, P101_OFFER } from "@/lib/demo/data";
@@ -14,7 +15,8 @@ export function P101Flow() {
   const actor = state.profile.name;
   const [drafting, setDrafting] = useState(p.draftApproved);
   const [simOpen, setSimOpen] = useState(false);
-  const [opening, setOpening] = useState<string>(() => extractDraftOpening(p.draft) || DRAFT_OPENINGS[0]);
+  const [edit, setEdit] = useState<{ opening: string; draft: string }>();
+  const opening = edit?.draft === p.draft ? edit.opening : extractDraftOpening(p.draft);
   const progress = p101Progress(state);
   const hasTerms = p.draft.includes(P101_TERMS);
   const terms = P101_OFFER;
@@ -23,9 +25,9 @@ export function P101Flow() {
   if (!state.sources.drive && !p.draftApproved) return <p className="rounded-md border border-dashed p-4 text-sm">Carga Drive operaciones para preparar una propuesta con el stock y el horario previstos.</p>;
 
   const setOpeningAndDraft = (nextOpening: string) => {
-    setOpening(nextOpening);
     const composed = composeP101Draft(nextOpening);
-    update((s) => ({ ...s, p101: { ...s.p101, draft: composed } }));
+    setEdit({ opening: nextOpening, draft: composed });
+    update((s) => s.p101.draftApproved ? s : { ...s, p101: { ...s.p101, draft: composed } });
   };
 
   const previewDraft = composeP101Draft(opening);
@@ -70,7 +72,7 @@ export function P101Flow() {
           <Refs ids={["W-101", "D-101", "D-102"]} />
           {!p.draftApproved ? (
             <div className="flex flex-wrap gap-2">
-              <Button className="h-auto min-h-9 whitespace-normal py-2 text-center" onClick={() => update((s) => approveDraft({ ...s, p101: { ...s.p101, draft: composeP101Draft(opening) } }, actor))} disabled={!opening.trim()}>Aprobar borrador · simulación</Button>
+              <Button className="h-auto min-h-9 whitespace-normal py-2 text-center" onClick={() => update((s) => s.p101.draft === p.draft ? approveDraft(s, actor) : s)} disabled={!opening.trim()}>Aprobar borrador · simulación</Button>
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">Aprobado por {p.approvedBy} en la simulación. No se envió ningún mensaje real.</p>
@@ -83,9 +85,6 @@ export function P101Flow() {
           <p className="font-medium">Tarea interna preparada para {keepTask.owner}</p>
           <p className="text-muted-foreground">{keepTask.title} · vence {keepTask.due}</p>
         </div>
-      )}
-      {progress.stage === "waiting" && (
-        <Button variant="outline" className="h-auto min-h-9 whitespace-normal py-2" onClick={() => setSimOpen(true)}>Simular respuesta del cliente</Button>
       )}
       {p.response === "accept" && (
         <div className="space-y-3 rounded-md border bg-background p-3">
@@ -100,11 +99,21 @@ export function P101Flow() {
             <><Button className="h-auto min-h-9 whitespace-normal py-2" disabled={!capacity.ok} onClick={() => update((s) => confirmP101(s, actor))}>Confirmar nuevo acuerdo · simulación</Button>
             {!capacity.ok && <p className="text-sm text-destructive">{capacity.reason}</p>}</>
           ) : (
-            <p className="text-sm text-primary">Reserva de {terms.qty} sacos registrada. Entrega todavía pendiente.</p>
+            <section className="space-y-2 rounded-md border border-primary/40 bg-card p-3">
+              <h3 className="font-semibold">Acuerdo confirmado</h3>
+              <p className="text-sm text-primary">Reserva de {terms.qty} sacos registrada. Entrega todavía pendiente.</p>
+              <div className="flex flex-wrap gap-3 text-sm">
+                <Link to="/relevo" className="rounded-sm underline focus-visible:outline-2">Ver cómo quedó en Relevo</Link>
+                <Link to="/memoria" className="rounded-sm underline focus-visible:outline-2">Ver trazabilidad en Memoria</Link>
+              </div>
+            </section>
           )}
         </div>
       )}
-      <Dialog open={simOpen} onOpenChange={setSimOpen}>
+      {progress.stage === "waiting" && <Dialog open={simOpen} onOpenChange={setSimOpen}>
+        <DialogTrigger asChild>
+          <Button variant="outline" className="h-auto min-h-9 whitespace-normal py-2">Simular respuesta del cliente</Button>
+        </DialogTrigger>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Simular respuesta del cliente</DialogTitle>
@@ -115,7 +124,7 @@ export function P101Flow() {
             <Button variant="outline" className="h-auto min-h-9 whitespace-normal py-2 text-left justify-start" onClick={() => { update((s) => simulateResponse(s, "keep")); setSimOpen(false); }}>Mantiene el pedido original</Button>
           </div>
         </DialogContent>
-      </Dialog>
+      </Dialog>}
     </section>
   );
 }

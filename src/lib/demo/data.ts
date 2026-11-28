@@ -8,6 +8,8 @@ export const PRODUCTS: Record<Sku, { name: string; unit: string }> = {
 };
 
 export const SCENARIO_DATE = "28/11/2026";
+// Fixed Lima wall time, represented on a UTC axis for timezone-independent arithmetic.
+export const SCENARIO_START = Date.UTC(2026, 10, 28, 9);
 export const SCENARIO_LABEL = "28/11/2026 · 09:00 (America/Lima)";
 
 export interface Source {

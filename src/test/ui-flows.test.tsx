@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChangeForm } from "@/components/demo/change-form";
 import { P101Flow } from "@/components/demo/p101-flow";
-import { initialState, type DemoState } from "@/lib/demo/logic";
+import { confirmChange, initialState, type DemoState } from "@/lib/demo/logic";
 import { DemoProvider } from "@/lib/demo/store";
 import { Route as FuentesRoute } from "@/routes/fuentes";
 import { Route as IndexRoute } from "@/routes/index";
@@ -51,6 +51,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
 describe("Flujos de interfaz", () => {
@@ -79,12 +80,7 @@ describe("Flujos de interfaz", () => {
   });
 
   it("P-101 permite editar el saludo, sincroniza la aprobación y confirma sin duplicar", async () => {
-    seed({ ...initialState(), onboarded: true, sources: { whatsapp: true, drive: true } });
-    render(
-      <DemoProvider>
-        <P101Flow />
-      </DemoProvider>,
-    );
+    await renderRoute("/pedidos/P-101", { ...initialState(), onboarded: true, sources: { whatsapp: true, drive: true } });
 
     fireEvent.click(screen.getByRole("button", { name: "Preparar propuesta" }));
     const greeting = screen.getByLabelText("Saludo y explicación editable para Paula");
@@ -103,6 +99,8 @@ describe("Flujos de interfaz", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirmar nuevo acuerdo · simulación" }));
     expect(screen.getByText(/Reserva de 24 sacos registrada\. Entrega todavía pendiente\./)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Confirmar nuevo acuerdo · simulación" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver cómo quedó en Relevo" })).toHaveAttribute("href", "/relevo");
+    expect(screen.getByRole("link", { name: "Ver trazabilidad en Memoria" })).toHaveAttribute("href", "/memoria");
 
     const stored = JSON.parse(localStorage.getItem(KEY)!) as DemoState;
     expect(stored.stock["HI-25"]).toBe(0);
@@ -173,5 +171,65 @@ describe("Flujos de interfaz", () => {
 
     await renderRoute("/relevo", { ...initialState(), onboarded: true, sources: { whatsapp: true, drive: true } });
     await waitFor(() => expect(screen.getByText("El contexto se conserva para que otras herramientas puedan utilizarlo.")).toBeInTheDocument());
+  });
+
+  it.each([["cambio", "Revisar un cambio en P-102", "Pedido P-102"], ["relevo", "Preparar relevo", "Relevo de turno"]] as const)(
+    "muestra la evidencia del mapa y abre el objetivo %s desde el cuarto paso", async (goal, action, heading) => {
+      const s = initialState();
+      s.step = 2;
+      s.profile.goal = goal;
+      s.sources = { drive: true, whatsapp: true };
+      await renderRoute("/", s);
+      const trigger = await screen.findByRole("button", { name: "Ver fuente W-101 de Compromiso" });
+      trigger.focus();
+      fireEvent.click(trigger);
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByText("hace 15 h 30 min")).toBeInTheDocument();
+      fireEvent.keyDown(dialog, { key: "Escape" });
+      await waitFor(() => expect(trigger).toHaveFocus());
+      fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+      expect(screen.getByText(/empieza por Hotel Casa Verde/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: action }));
+      expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
+    },
+  );
+
+  it("muestra las cantidades vigentes por SKU solo con Drive cargado", async () => {
+    const s = confirmChange({ ...initialState(), onboarded: true, sources: { drive: true, whatsapp: false } }, "P-102", 30, "Diego");
+    await renderRoute("/pedidos", s);
+    const region = await screen.findByRole("region", { name: /compromisos por SKU/ });
+    const amounts = (sku: string) => within(region).getByRole("heading", { name: new RegExp(sku) }).parentElement!.querySelectorAll("dd");
+    expect(Array.from(amounts("CO-1"), (dd) => dd.textContent)).toEqual(["5", "30", "30"]);
+    expect(Array.from(amounts("HI-25"), (dd) => dd.textContent)).toEqual(["24", "0", "40"]);
+    expect(Array.from(amounts("HP-25"), (dd) => dd.textContent)).toEqual(["30", "0", "18"]);
+    cleanup();
+    await renderRoute("/pedidos", { ...s, sources: { drive: false, whatsapp: true } });
+    expect(await screen.findByText(/Falta Drive operaciones para leer/)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /compromisos por SKU/ })).not.toBeInTheDocument();
+  });
+
+  it("copia el relevo filtrado, avisa si falla y reinicia el vencimiento en otra pestaña", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", Object.create(navigator, { clipboard: { value: { writeText } } }));
+    const s = { ...initialState(), onboarded: true, sources: { drive: false, whatsapp: true } };
+    await renderRoute("/relevo", s);
+    const copy = await screen.findByRole("button", { name: "Copiar resumen de turno" });
+    fireEvent.click(copy);
+    expect(await screen.findByText("Resumen copiado al portapapeles.")).toBeInTheDocument();
+    expect(writeText.mock.calls[0]![0]).toContain("Hotel Casa Verde");
+    expect(writeText.mock.calls[0]![0]).not.toMatch(/Café Altura|Restaurante Brasa/);
+    writeText.mockRejectedValueOnce(new Error("denied"));
+    fireEvent.click(copy);
+    expect(await screen.findByText(/El navegador no permitió copiar/)).toBeInTheDocument();
+    const ask = /A qué hora llega la reposición/;
+    fireEvent.click(screen.getByRole("button", { name: ask }));
+    fireEvent.change(screen.getByLabelText("Vencimiento"), { target: { value: "Pendiente anterior" } });
+    // The remote tab has already reset and re-entered the demo.
+    const raw = JSON.stringify({ ...s, resetVersion: 1 });
+    localStorage.setItem(KEY, raw);
+    fireEvent(window, new StorageEvent("storage", { key: KEY, newValue: raw }));
+    expect(screen.queryByLabelText("Vencimiento")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: ask }));
+    expect(screen.getByLabelText("Vencimiento")).toHaveValue("28/11/2026 12:00");
   });
 });

@@ -48,7 +48,7 @@ Abre [la vista previa](http://127.0.0.1:4173). En DevTools, revisa **Application
 4. En **Café Altura** (`P-102`), pregunta a Bolete o prueba en el formulario: con 40 faltan 5 (bloqueado); con 30 reserva 30 y deja 5 libres; al editar a 25 recalcula capacidad 35 y deja 10 libres.
 5. Abre **Memoria**, guarda el **Relevo** y exporta el contexto JSON (sin datos restringidos y filtrado según fuentes cargadas). En **Fuentes**, retira una muestra para verificar que pasa a **no disponible** sin filtrar su contenido ni datos de `D-103`. Para ensayar la rama de rechazo, reinicia la demo y selecciona **Mantiene el pedido original**: Diego recibirá una tarea interna.
 
-Las muestras, los mensajes y las reservas pertenecen al escenario ficticio del **28/11/2026 · 09:00 (America/Lima)**. El estado se guarda en `localStorage`. Usa una sola pestaña durante la demostración. **Reiniciar demo** restaura el escenario inicial.
+Las muestras, los mensajes y las reservas pertenecen al escenario ficticio del **28/11/2026 · 09:00 (America/Lima)**. Las pestañas del mismo navegador y origen comparten el estado mediante `localStorage`. **Reiniciar demo** restaura el escenario y limpia los formularios abiertos en esas pestañas.
 
 ## Verificaciones
 

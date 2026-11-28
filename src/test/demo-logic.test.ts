@@ -90,7 +90,7 @@ describe("coherencia entre pantallas", () => {
     expect(p101Progress(kept).text).toContain("Respuesta simulada");
     expect(buildHandoff(review)[0]?.refs.includes("W-102")).toBe(true);
     for (const ref of buildHandoff(confirmed)[0]?.refs ?? []) {
-      expect(sourceById(ref)).toBeDefined();
+      expect(sourceById(ref, confirmed)).toBeDefined();
     }
     expect(getOrder(review, "P-101")?.qty).toBe(40);
     const partial = { ...review, sources: { whatsapp: false, drive: false } };
@@ -116,6 +116,7 @@ describe("coherencia entre pantallas", () => {
     s = simulateResponse(approveDraft(s, "Diego"), "accept");
     expect(s.events.at(-1)?.at).toBe("28/11/2026 09:25");
     expect(availableSources(s).find((source) => source.id === "W-102")?.date).toBe(s.events.at(-1)?.at);
+    expect(sourceById("W-102", s)?.date).toBe("28/11/2026 09:25");
     s = saveHandoff(s, "Diego");
     expect(s.handoffs[0]?.at).toBe("28/11/2026 09:30");
     expect(s.events.at(-1)?.at).toBe(s.handoffs[0]?.at);

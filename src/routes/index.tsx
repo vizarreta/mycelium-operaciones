@@ -1,6 +1,6 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Onboarding } from "@/components/demo/onboarding";
+import { Onboarding, type OnboardingDestination } from "@/components/demo/onboarding";
 import { useDemo } from "@/lib/demo/store";
 
 export const Route = createFileRoute("/")({
@@ -10,10 +10,8 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { ready, state } = useDemo();
-  const [destination, setDestination] = useState<"/inicio" | "/pedidos/$id">("/inicio");
+  const [destination, setDestination] = useState<OnboardingDestination>({ to: "/inicio" });
   if (!ready) return <p className="p-8 text-muted-foreground">Cargando demo…</p>;
-  if (state.onboarded) return destination === "/inicio"
-    ? <Navigate to="/inicio" replace />
-    : <Navigate to="/pedidos/$id" params={{ id: "P-101" }} replace />;
+  if (state.onboarded) return <Navigate {...destination} replace />;
   return <Onboarding onFinish={setDestination} />;
 }

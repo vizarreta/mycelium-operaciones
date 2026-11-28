@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { Download, Save } from "lucide-react";
+import { Copy, Download, Save } from "lucide-react";
 import { AppShell } from "@/components/demo/shell";
 import { Refs } from "@/components/demo/evidence";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,18 @@ function Body() {
   const lines = buildHandoff(state);
   const [askRepo, setAskRepo] = useState(false);
   const [due, setDue] = useState("28/11/2026 12:00");
+  const [copyStatus, setCopyStatus] = useState("");
+  const copySummary = async () => {
+    const text = ["Relevo de turno · Mycelium Operaciones · demo con datos ficticios",
+      ...lines.map((line) => line.text + (line.refs.length ? ` [${line.refs.join(", ")}]` : "")),
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyStatus("Resumen copiado al portapapeles.");
+    } catch {
+      setCopyStatus("El navegador no permitió copiar. Puedes seleccionar el resumen y copiarlo manualmente.");
+    }
+  };
   const hasRepoTask = state.tasks.some((t) => t.id === "task-repo");
   const exportJson = () => {
     const blob = new Blob([JSON.stringify(exportContext(state), null, 2)], { type: "application/json" });
@@ -37,8 +49,10 @@ function Body() {
         <ul className="space-y-3">{lines.map((l) => <li key={l.text} className="space-y-1 text-sm"><p>{l.text}</p><Refs ids={l.refs} /></li>)}</ul>
         <div className="mt-4 flex flex-wrap gap-2">
           <Button onClick={() => update((s) => saveHandoff(s, s.profile.name))}><Save className="size-4" aria-hidden />Guardar relevo</Button>
+          <Button variant="outline" onClick={copySummary}><Copy className="size-4" aria-hidden />Copiar resumen de turno</Button>
           <Button variant="outline" onClick={exportJson}><Download className="size-4" aria-hidden />Exportar contexto</Button>
         </div>
+        <p role="status" className="text-sm text-muted-foreground">{copyStatus}</p>
         <p className="mt-2 text-xs text-muted-foreground">El contexto se conserva para que otras herramientas puedan utilizarlo.</p>
         <p className="mt-1 text-xs text-muted-foreground">Demo con datos ficticios. El JSON excluye datos restringidos (costos, nómina y documentos personales); revisa los nombres y el texto que hayas escrito antes de compartirlo.</p>
       </section>

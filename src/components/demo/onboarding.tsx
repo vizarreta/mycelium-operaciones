@@ -7,7 +7,7 @@ import { useDemo } from "@/lib/demo/store";
 import { GOALS, PAINS, type GoalId } from "@/lib/demo/data";
 import { requestAccess, type DemoState } from "@/lib/demo/logic";
 import { Avatar, Brand, DemoBadges, ResetButton } from "./shell";
-import { Refs } from "./evidence";
+import { EvidenceChip, Refs } from "./evidence";
 
 const STEPS = ["Tu contexto", "Dónde está la información", "Mapa y alcance", "Tu primer resultado"];
 const ROLES = ["Operaciones", "Ventas", "Dirección"] as const;
@@ -78,7 +78,11 @@ function mapItems(s: DemoState) {
   ];
 }
 
-export function Onboarding({ onFinish }: { onFinish: (to: "/inicio" | "/pedidos/$id") => void }) {
+export type OnboardingDestination =
+  | { to: "/inicio" | "/relevo" }
+  | { to: "/pedidos/$id"; params: { id: "P-101" | "P-102" } };
+
+export function Onboarding({ onFinish }: { onFinish: (destination: OnboardingDestination) => void }) {
   const { state, update } = useDemo();
   const step = state.step;
   const [checkProfile, setCheckProfile] = useState(false);
@@ -95,14 +99,14 @@ export function Onboarding({ onFinish }: { onFinish: (to: "/inicio" | "/pedidos/
     if (step === 0 && !validateProfile()) return;
     go(step + 1);
   };
-  const finish = (to: "/inicio" | "/pedidos/$id") => {
+  const finish = (destination: OnboardingDestination) => {
     if (!validateProfile()) return;
-    onFinish(to);
+    onFinish(destination);
     update((s) => ({ ...s, onboarded: true }));
   };
   const explore = () => {
     if (!validateProfile()) return;
-    onFinish("/inicio");
+    onFinish({ to: "/inicio" });
     update((s) => ({ ...s, onboarded: true, sources: { whatsapp: true, drive: true }, step: 3 }));
     toast("Ejemplo cargado: se usaron las muestras de WhatsApp comercial y Drive operaciones (datos ficticios).");
   };
@@ -173,7 +177,7 @@ export function Onboarding({ onFinish }: { onFinish: (to: "/inicio" | "/pedidos/
                   <p className="text-xs text-muted-foreground">{i + 1}. {m.k}</p>
                   <p className="font-medium">{m.v}</p>
                   <p className={`mt-1 text-xs font-medium ${m.status === "Disponible" ? "text-primary" : "text-warning-foreground"}`}>{m.status === "Disponible" ? "✓" : "⚠"} {m.status}</p>
-                  <div className="mt-2"><Refs ids={m.refs} /></div>
+                  {m.refs[0] && <div className="mt-2"><EvidenceChip id={m.refs[0]} mapItem={m.k} /></div>}
                 </li>
               ))}
             </ol>
@@ -204,7 +208,7 @@ export function Onboarding({ onFinish }: { onFinish: (to: "/inicio" | "/pedidos/
                 </ul>
                 <p className="mt-2 text-xs text-muted-foreground">Dos observaciones del mismo pedido.</p>
                 <div className="mt-3"><Refs ids={["W-101", "D-101", "D-102"]} /></div>
-                <Button className="mt-4" onClick={() => finish("/pedidos/$id")}>Entender y preparar una solución <ArrowRight className="size-4" aria-hidden /></Button>
+                <Button className="mt-4 h-auto min-h-9 whitespace-normal py-2" onClick={() => finish({ to: "/pedidos/$id", params: { id: "P-101" } })}>Entender y preparar una solución <ArrowRight className="size-4" aria-hidden /></Button>
               </div>
             ) : (
               <div className="rounded-lg border border-dashed bg-card p-5 text-sm">
@@ -213,9 +217,11 @@ export function Onboarding({ onFinish }: { onFinish: (to: "/inicio" | "/pedidos/
                   {state.sources.whatsapp ? <li>Puedo ver el compromiso con Hotel Casa Verde: 40 sacos antes de las 11:00.</li> : <li>Falta la conversación comercial original; el compromiso solo podrá leerse de la hoja de pedidos.</li>}
                   {state.sources.drive ? <li>Tengo inventario y entregas.</li> : <li>Sin Drive operaciones no puedo evaluar stock ni horarios. Ningún pedido aparece como seguro.</li>}
                 </ul>
-                <Button className="mt-4" onClick={() => finish("/inicio")}>Ir a Inicio</Button>
+                <Button className="mt-4" onClick={() => finish({ to: "/inicio" })}>Ir a Inicio</Button>
               </div>
             )}
+            {p.goal === "cambio" && <Button variant="outline" onClick={() => finish({ to: "/pedidos/$id", params: { id: "P-102" } })}>Revisar un cambio en P-102</Button>}
+            {p.goal === "relevo" && <Button variant="outline" onClick={() => finish({ to: "/relevo" })}>Preparar relevo</Button>}
           </section>
         )}
 

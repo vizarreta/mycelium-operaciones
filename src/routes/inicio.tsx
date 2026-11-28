@@ -38,6 +38,18 @@ function Body() {
   return (
     <div className="space-y-6">
       <p className="text-muted-foreground">Hola, {state.profile.name}. Tu objetivo de hoy: <strong className="text-foreground">{actions[0]?.label}</strong>.</p>
+      {!state.p101.confirmed && (
+        <details className="rounded-lg border bg-card p-4" open>
+          <summary className="cursor-pointer font-semibold focus-visible:outline-2">Tu primer caso en Mycelium</summary>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
+            <li><Link to="/pedidos/$id" params={{ id: "P-101" }} className="underline">Revisar discrepancia P-101</Link></li>
+            <li>Aprobar propuesta</li>
+            <li>Simular respuesta del cliente</li>
+            <li>{progress.stage === "kept" ? "Revisar la tarea de Diego en " : "Confirmar el acuerdo aceptado y revisar "}<Link className="underline" to="/relevo">Relevo</Link></li>
+          </ol>
+          <p className="mt-2 text-sm text-muted-foreground">{state.sources.drive || state.p101.draftApproved ? progress.text : "Carga Drive operaciones para evaluar el pedido."}</p>
+        </details>
+      )}
       <div className="grid gap-3 sm:grid-cols-3">
         <Stat label="Pedidos visibles" value={String(visible.length)} note={state.sources.drive ? undefined : "Falta Drive: sin hoja de pedidos"} />
         <Stat label="Pedidos con discrepancias" value={state.sources.drive ? String(risky.length) : "—"} note={state.sources.drive ? undefined : unevaluated ? `${unevaluated} sin evaluar: falta Drive` : "Carga fuentes para evaluar"} />

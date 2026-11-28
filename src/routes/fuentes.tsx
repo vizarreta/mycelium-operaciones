@@ -3,7 +3,7 @@ import { AlertTriangle } from "lucide-react";
 import { AppShell } from "@/components/demo/shell";
 import { SourceCards } from "@/components/demo/onboarding";
 import { useDemo } from "@/lib/demo/store";
-import { availableSources } from "@/lib/demo/logic";
+import { availableSources, sourceAge } from "@/lib/demo/logic";
 import { BASE_SOURCES, W102 } from "@/lib/demo/data";
 
 export const Route = createFileRoute("/fuentes")({
@@ -26,6 +26,7 @@ function Body() {
             <li key={item.id} className="rounded-lg border bg-card p-4">
               <p className="font-medium">{loaded.id} · {loaded.title}</p>
               <p className="text-xs text-muted-foreground">{loaded.label} · {loaded.date} · responsable {loaded.owner}</p>
+              <p className="text-sm">Al inicio del escenario (09:00): {sourceAge(loaded.date)}</p>
               <p className="mt-2 text-sm">{loaded.excerpt}</p>
             </li>
           ) : (

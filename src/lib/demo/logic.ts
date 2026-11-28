@@ -1,4 +1,4 @@
-import { BASE_ORDERS, BASE_SOURCES, BASE_STOCK, DEFAULT_DRAFT, P101_DRAFTS, P101_OFFER, P101_TERMS, PRODUCTS, W102, type GoalId, type Order, type Sku, type Source } from "./data";
+import { BASE_ORDERS, BASE_SOURCES, BASE_STOCK, DEFAULT_DRAFT, P101_OFFER, P101_TERMS, PRODUCTS, SCENARIO_START, W102, type GoalId, type Order, type Sku, type Source } from "./data";
 
 export type EventKind = "propuesta" | "decisión" | "fuente" | "solicitud" | "tarea" | "relevo";
 
@@ -54,7 +54,7 @@ export function initialState(): DemoState {
 function nextTime(s: DemoState): [string, number] {
   const c = s.clock + 1;
   // Use UTC arithmetic to represent the fixed Lima wall clock in every browser.
-  const iso = new Date(Date.UTC(2026, 10, 28, 9, c * 5)).toISOString();
+  const iso = new Date(SCENARIO_START + c * 5 * 60_000).toISOString();
   return [`${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)} ${iso.slice(11, 16)}`, c];
 }
 
@@ -64,17 +64,34 @@ function addEvent(s: DemoState, e: Omit<MemEvent, "at">): DemoState {
   return { ...s, clock: c, events: [...s.events, { ...e, at: t }] };
 }
 
+function responseSource(s: DemoState): Source {
+  const event = s.events.find((e) => e.id === "p101-response");
+  return event ? { ...W102, date: event.at } : W102;
+}
+
 export function availableSources(s: DemoState): Source[] {
   const list = BASE_SOURCES.filter((src) => (src.group === "whatsapp" ? s.sources.whatsapp : s.sources.drive));
   if (s.p101.response === "accept") {
-    const response = s.events.find((event) => event.id === "p101-response");
-    list.push({ ...W102, date: response?.at ?? W102.date });
+    list.push(responseSource(s));
   }
   return list;
 }
 
-export function sourceById(id: string): Source | undefined {
-  return id === W102.id ? W102 : BASE_SOURCES.find((x) => x.id === id);
+export function sourceById(id: string, s: DemoState): Source | undefined {
+  return id === W102.id ? responseSource(s) : BASE_SOURCES.find((x) => x.id === id);
+}
+
+export function sourceAge(date: string): string {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})$/.exec(date);
+  if (!match) return "fecha desconocida";
+  const [, day, month, year, hour, minute] = match;
+  const timestamp = Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute));
+  const minutes = (SCENARIO_START - timestamp) / 60_000;
+  if (!minutes) return "al inicio del escenario";
+  const hours = Math.floor(Math.abs(minutes) / 60);
+  const remainder = Math.abs(minutes) % 60;
+  const elapsed = [hours && `${hours} h`, remainder && `${remainder} min`].filter(Boolean).join(" ");
+  return minutes > 0 ? `hace ${elapsed}` : `${elapsed} después del inicio`;
 }
 
 export function knownOrders(s: DemoState): Order[] {
