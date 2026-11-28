@@ -1,0 +1,177 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ChangeForm } from "@/components/demo/change-form";
+import { P101Flow } from "@/components/demo/p101-flow";
+import { initialState, type DemoState } from "@/lib/demo/logic";
+import { DemoProvider } from "@/lib/demo/store";
+import { Route as FuentesRoute } from "@/routes/fuentes";
+import { Route as IndexRoute } from "@/routes/index";
+import { Route as InicioRoute } from "@/routes/inicio";
+import { Route as MemoriaRoute } from "@/routes/memoria";
+import { Route as PedidosIdRoute } from "@/routes/pedidos.$id";
+import { Route as PedidosIndexRoute } from "@/routes/pedidos.index";
+import { Route as RelevoRoute } from "@/routes/relevo";
+
+const KEY = "mycelium-ops-demo-v1";
+
+function seed(state: DemoState) {
+  localStorage.setItem(KEY, JSON.stringify(state));
+}
+
+async function renderRoute(path: string, state: DemoState) {
+  seed(state);
+  const queryClient = new QueryClient();
+  const root = createRootRoute({ component: () => <Outlet /> });
+  const testTree = root.addChildren([
+    createRoute({ getParentRoute: () => root, path: "/", component: IndexRoute.options.component! }),
+    createRoute({ getParentRoute: () => root, path: "/inicio", component: InicioRoute.options.component! }),
+    createRoute({ getParentRoute: () => root, path: "/pedidos", component: PedidosIndexRoute.options.component! }),
+    createRoute({ getParentRoute: () => root, path: "/pedidos/$id", component: PedidosIdRoute.options.component! }),
+    createRoute({ getParentRoute: () => root, path: "/fuentes", component: FuentesRoute.options.component! }),
+    createRoute({ getParentRoute: () => root, path: "/memoria", component: MemoriaRoute.options.component! }),
+    createRoute({ getParentRoute: () => root, path: "/relevo", component: RelevoRoute.options.component! }),
+  ]);
+  const history = createMemoryHistory({ initialEntries: [path] });
+  const router = createRouter({ routeTree: testTree, history, context: { queryClient } });
+  await router.load();
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <DemoProvider>
+        <RouterProvider router={router} />
+      </DemoProvider>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe("Flujos de interfaz", () => {
+  it("onboarding valida campos vacíos, muestra selector visual de rol y aísla mapa sin fuentes", async () => {
+    await renderRoute("/", initialState());
+    const nameInput = await screen.findByLabelText("¿Cómo te llamas?");
+    fireEvent.change(nameInput, { target: { value: "  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    expect(screen.getByText("Escribe tu nombre para continuar.")).toBeInTheDocument();
+
+    fireEvent.change(nameInput, { target: { value: "Diego" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ventas" }));
+    expect(screen.getByLabelText("¿Cuál es tu rol?")).toHaveValue("Ventas");
+    expect(screen.getByText(/El selector de roles solo demuestra la experiencia visual/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar con información parcial" }));
+
+    expect(screen.queryByText("Hotel Casa Verde")).not.toBeInTheDocument();
+    expect(screen.queryByText(/40 sacos antes de las 11:00/)).not.toBeInTheDocument();
+    expect(screen.getAllByText("Sin fuente cargada").length).toBeGreaterThan(0);
+
+    const requestBtns = screen.getAllByRole("button", { name: "Solicitar acceso" });
+    fireEvent.click(requestBtns[0]!);
+    expect(screen.getByText("Solicitud pendiente")).toBeInTheDocument();
+  });
+
+  it("P-101 permite editar el saludo, sincroniza la aprobación y confirma sin duplicar", async () => {
+    seed({ ...initialState(), onboarded: true, sources: { whatsapp: true, drive: true } });
+    render(
+      <DemoProvider>
+        <P101Flow />
+      </DemoProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Preparar propuesta" }));
+    const greeting = screen.getByLabelText("Saludo y explicación editable para Paula");
+    fireEvent.change(greeting, { target: { value: "Hola Paula, ajustamos el despacho de hoy." } });
+
+    expect(screen.getByText(/Hola Paula, ajustamos el despacho de hoy\. ¿Te parece bien recibir 24 sacos/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Aprobar borrador · simulación" }));
+    expect(screen.getByText(/Aprobado por Diego en la simulación\. No se envió ningún mensaje real\./)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/No se envió ningún mensaje real/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Simular respuesta del cliente" }));
+    fireEvent.click(screen.getByRole("button", { name: /Acepta 24 a las 14:00 y cancela 16/ }));
+    expect(screen.getByText("Aceptado por Paula (simulación)")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar nuevo acuerdo · simulación" }));
+    expect(screen.getByText(/Reserva de 24 sacos registrada\. Entrega todavía pendiente\./)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirmar nuevo acuerdo · simulación" })).not.toBeInTheDocument();
+
+    const stored = JSON.parse(localStorage.getItem(KEY)!) as DemoState;
+    expect(stored.stock["HI-25"]).toBe(0);
+    expect(stored.orders.find((o) => o.id === "P-101")?.qty).toBe(24);
+  });
+
+  it("P-101 rechazo muestra la tarea creada dentro del panel", async () => {
+    seed({ ...initialState(), onboarded: true, sources: { whatsapp: true, drive: true } });
+    render(
+      <DemoProvider>
+        <P101Flow />
+      </DemoProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Preparar propuesta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Aprobar borrador · simulación" }));
+    fireEvent.click(screen.getByRole("button", { name: "Simular respuesta del cliente" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mantiene el pedido original" }));
+
+    expect(screen.getByText("Tarea interna preparada para Diego")).toBeInTheDocument();
+  });
+
+  it("P-102 reacciona al formulario: bloquea 40 y actualiza stock al pasar de 30 a 25", async () => {
+    seed({ ...initialState(), onboarded: true, sources: { whatsapp: true, drive: true } });
+    render(
+      <DemoProvider>
+        <ChangeForm id="P-102" />
+      </DemoProvider>,
+    );
+
+    const input = screen.getByLabelText("Nueva cantidad (bolsas)");
+    const confirmBtn = screen.getByRole("button", { name: "Confirmar cambio y reserva · simulación" });
+
+    fireEvent.change(input, { target: { value: "40" } });
+    expect(confirmBtn).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent(/Faltan 5 bolsas/);
+
+    fireEvent.change(input, { target: { value: "30" } });
+    expect(confirmBtn).not.toBeDisabled();
+    fireEvent.click(confirmBtn);
+    expect((JSON.parse(localStorage.getItem(KEY)!) as DemoState).stock["CO-1"]).toBe(5);
+
+    fireEvent.change(input, { target: { value: "25" } });
+    fireEvent.click(confirmBtn);
+    const updated = JSON.parse(localStorage.getItem(KEY)!) as DemoState;
+    expect(updated.stock["CO-1"]).toBe(10);
+    expect(updated.orders.find((o) => o.id === "P-102")?.reserved).toBe(25);
+  });
+
+  it("oculta pedidos de D-103 sin Drive en Inicio", async () => {
+    await renderRoute("/inicio", { ...initialState(), onboarded: true, sources: { whatsapp: true, drive: false } });
+    await waitFor(() => expect(screen.getByText("P-101 · Hotel Casa Verde")).toBeInTheDocument());
+    expect(screen.queryByText(/Café Altura/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Restaurante Brasa/)).not.toBeInTheDocument();
+  });
+
+  it("/pedidos/P-102 no filtra datos si falta Drive", async () => {
+    await renderRoute("/pedidos/P-102", { ...initialState(), onboarded: true, sources: { whatsapp: true, drive: false } });
+    await waitFor(() => expect(screen.getByText("Este pedido no está disponible con las fuentes cargadas.")).toBeInTheDocument());
+    expect(screen.queryByText(/Café Altura/)).not.toBeInTheDocument();
+  });
+
+  it("/fuentes marca no disponibles y /relevo explica la portabilidad del contexto", async () => {
+    await renderRoute("/fuentes", { ...initialState(), onboarded: true, sources: { whatsapp: true, drive: false } });
+    await waitFor(() => expect(screen.getByText(/W-101 · Conversación comercial/)).toBeInTheDocument());
+    expect(screen.getByText(/D-101 · Hoja Inventario · no disponible/)).toBeInTheDocument();
+    cleanup();
+
+    await renderRoute("/relevo", { ...initialState(), onboarded: true, sources: { whatsapp: true, drive: true } });
+    await waitFor(() => expect(screen.getByText("El contexto se conserva para que otras herramientas puedan utilizarlo.")).toBeInTheDocument());
+  });
+});

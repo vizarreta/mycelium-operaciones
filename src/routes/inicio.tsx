@@ -5,7 +5,7 @@ import { Refs } from "@/components/demo/evidence";
 import { riskKind } from "@/components/demo/order-status";
 import { Button } from "@/components/ui/button";
 import { useDemo } from "@/lib/demo/store";
-import { evaluateOrder, p101Progress } from "@/lib/demo/logic";
+import { evaluateOrder, knownOrders, p101Progress } from "@/lib/demo/logic";
 import { PRODUCTS } from "@/lib/demo/data";
 
 export const Route = createFileRoute("/inicio")({
@@ -19,7 +19,8 @@ function Inicio() {
 
 function Body() {
   const { state } = useDemo();
-  const evals = state.orders.map((o) => ({ o, e: evaluateOrder(state, o) }));
+  const visible = knownOrders(state);
+  const evals = visible.map((o) => ({ o, e: evaluateOrder(state, o) }));
   const risky = evals.filter((x) => x.e.issues.length);
   const unevaluated = evals.filter((x) => !x.e.evaluable).length;
   const progress = p101Progress(state);
@@ -38,8 +39,8 @@ function Body() {
     <div className="space-y-6">
       <p className="text-muted-foreground">Hola, {state.profile.name}. Tu objetivo de hoy: <strong className="text-foreground">{actions[0]?.label}</strong>.</p>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Stat label="Pedidos de hoy" value={String(state.orders.length)} />
-        <Stat label="Pedidos con discrepancias" value={state.sources.drive ? String(risky.length) : "—"} note={state.sources.drive ? undefined : `${unevaluated} sin evaluar: falta Drive`} />
+        <Stat label="Pedidos visibles" value={String(visible.length)} note={state.sources.drive ? undefined : "Falta Drive: sin hoja de pedidos"} />
+        <Stat label="Pedidos con discrepancias" value={state.sources.drive ? String(risky.length) : "—"} note={state.sources.drive ? undefined : unevaluated ? `${unevaluated} sin evaluar: falta Drive` : "Carga fuentes para evaluar"} />
         <Stat label="Decisiones pendientes" value={String(decisions.length)} />
       </div>
       <div className="flex flex-wrap gap-2">
@@ -53,14 +54,19 @@ function Body() {
       </section>
       <section className="space-y-2">
         <h2 className="font-semibold">Pedidos</h2>
-        {evals.map(({ o, e }) => (
+        {evals.length === 0 ? (
+          <p className="rounded-lg border border-dashed bg-card p-4 text-sm">
+            No hay pedidos visibles porque todavía no se cargó WhatsApp comercial ni Drive operaciones.{" "}
+            <Link to="/fuentes" className="underline focus-visible:outline-2 focus-visible:outline-ring">Ir a Fuentes</Link>
+          </p>
+        ) : evals.map(({ o, e }) => (
           <Link key={o.id} to="/pedidos/$id" params={{ id: o.id }} className="block rounded-lg border bg-card p-3 hover:border-primary focus-visible:outline-2 focus-visible:outline-ring">
             <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{o.id} · {o.client}</span><RiskBadge kind={riskKind(state, o)} /></div>
             <p className="text-sm text-muted-foreground">{o.qty} {PRODUCTS[o.sku].unit} de {PRODUCTS[o.sku].name.toLowerCase()} · comprometido {o.committed}</p>
             {e.issues.map((i) => <p key={i} className="text-sm">⚠ {i}</p>)}
           </Link>
         ))}
-        {risky.length > 0 && <Refs ids={["W-101", "D-101", "D-102"]} />}
+        {risky.length > 0 && <Refs ids={[...(state.sources.whatsapp ? ["W-101"] : []), "D-101", "D-102"]} />}
       </section>
       <AskBolete />
     </div>

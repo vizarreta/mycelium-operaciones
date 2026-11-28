@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell, RiskBadge } from "@/components/demo/shell";
 import { riskKind } from "@/components/demo/order-status";
 import { useDemo } from "@/lib/demo/store";
+import { knownOrders } from "@/lib/demo/logic";
 import { PRODUCTS } from "@/lib/demo/data";
 
 export const Route = createFileRoute("/pedidos/")({
@@ -11,16 +12,29 @@ export const Route = createFileRoute("/pedidos/")({
 
 function List() {
   const { state } = useDemo();
+  const list = knownOrders(state);
   return (
-    <ul className="space-y-2">
-      {state.orders.map((o) => (
-        <li key={o.id}>
-          <Link to="/pedidos/$id" params={{ id: o.id }} className="block rounded-lg border bg-card p-4 hover:border-primary focus-visible:outline-2 focus-visible:outline-ring">
-            <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{o.id} · {o.client}</span><RiskBadge kind={riskKind(state, o)} /></div>
-            <p className="text-sm text-muted-foreground">{o.sku} · {o.qty} {PRODUCTS[o.sku].unit} · comprometido {o.committed} · entrega prevista {state.sources.drive ? o.scheduled : "falta fuente"} · reserva {o.reserved}</p>
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-3">
+      {!state.sources.drive && (
+        <p className="rounded-lg border border-dashed bg-card p-3 text-sm">
+          Falta Drive operaciones para leer los pedidos operativos (D-103) y evaluar stock o entregas.{" "}
+          <Link to="/fuentes" className="underline focus-visible:outline-2 focus-visible:outline-ring">Ir a Fuentes</Link>
+        </p>
+      )}
+      {list.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No hay pedidos visibles con las fuentes cargadas actualmente.</p>
+      ) : (
+        <ul className="space-y-2">
+          {list.map((o) => (
+            <li key={o.id}>
+              <Link to="/pedidos/$id" params={{ id: o.id }} className="block rounded-lg border bg-card p-4 hover:border-primary focus-visible:outline-2 focus-visible:outline-ring">
+                <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-medium">{o.id} · {o.client}</span><RiskBadge kind={riskKind(state, o)} /></div>
+                <p className="text-sm text-muted-foreground">{o.sku} · {o.qty} {PRODUCTS[o.sku].unit} · comprometido {o.committed} · entrega prevista {state.sources.drive ? o.scheduled : "falta fuente"} · reserva {o.reserved}</p>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { adviseOperation, type AdvisorResponse } from "@/lib/ai-advisor.functions";
 import { useDemo } from "@/lib/demo/store";
-import { availableSources } from "@/lib/demo/logic";
+import { availableSources, knownOrders } from "@/lib/demo/logic";
 import { Avatar } from "./shell";
 
 const EXAMPLES = {
@@ -24,7 +24,7 @@ export function Advisor() {
       description: text,
       kind,
       context: {
-        orders: state.orders.map((o) => ({ id: o.id, client: o.client, sku: o.sku, qty: o.qty, committed: o.committed, scheduled: state.sources.drive ? o.scheduled : null, reserved: o.reserved, status: o.status })),
+        orders: knownOrders(state).map((o) => ({ id: o.id, client: o.client, sku: o.sku, qty: o.qty, committed: o.committed, scheduled: state.sources.drive ? o.scheduled : null, reserved: o.reserved, status: o.status })),
         stock: state.sources.drive ? state.stock : null,
         sources: availableSources(state).map((s) => s.id),
       },

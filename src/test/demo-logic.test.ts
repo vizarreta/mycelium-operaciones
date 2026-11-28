@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { approveDraft, checkChange, confirmChange, confirmP101, evaluateOrder, getOrder, initialState, simulateResponse, answerQuestion, availableSources, buildHandoff, exportContext, p101Progress, requestAccess, saveHandoff } from "@/lib/demo/logic";
-import { P101_DRAFTS, P101_TERMS } from "@/lib/demo/data";
+import { approveDraft, checkChange, confirmChange, confirmP101, evaluateOrder, getOrder, initialState, knownOrders, simulateResponse, answerQuestion, availableSources, buildHandoff, exportContext, p101Progress, requestAccess, saveHandoff, sourceById } from "@/lib/demo/logic";
+import { composeP101Draft, extractDraftOpening, P101_DRAFTS, P101_TERMS } from "@/lib/demo/data";
 
 const loaded = () => ({ ...initialState(), sources: { whatsapp: true, drive: true } });
 
@@ -56,7 +56,7 @@ it("reposición sin fuente no inventa hora", () => {
 });
 
 describe("coherencia entre pantallas", () => {
-  it("permite cambiar la redacción y conserva las condiciones aprobadas", () => {
+  it("permite editar el saludo y conserva las condiciones aprobadas", () => {
     for (const draft of P101_DRAFTS) {
       const s = loaded();
       s.p101.draft = draft;
@@ -65,6 +65,11 @@ describe("coherencia entre pantallas", () => {
       expect(draft.includes(P101_TERMS)).toBe(true);
       expect(approved.orders).toBe(s.orders);
     }
+    const custom = loaded();
+    custom.p101.draft = composeP101Draft("Hola Paula, revisamos el almacén.");
+    expect(extractDraftOpening(custom.p101.draft)).toBe("Hola Paula, revisamos el almacén.");
+    expect(approveDraft(custom, "Diego").p101.draftApproved).toBe(true);
+
     const legacy = loaded();
     legacy.p101.draft = "Propongo 12 sacos a las 16:00.";
     expect(approveDraft(legacy, "Diego")).toBe(legacy);
@@ -80,11 +85,29 @@ describe("coherencia entre pantallas", () => {
       expect(buildHandoff(s)[0]?.text.includes(p101Progress(s).text)).toBe(true);
     }
     expect([draft, waiting, review, confirmed, kept].map((s) => p101Progress(s).stage)).toEqual(["draft", "waiting", "review", "confirmed", "kept"]);
+    expect(p101Progress(waiting).text).toContain("No se envió ningún mensaje real");
+    expect(p101Progress(review).text).toContain("Respuesta simulada");
+    expect(p101Progress(kept).text).toContain("Respuesta simulada");
     expect(buildHandoff(review)[0]?.refs.includes("W-102")).toBe(true);
+    for (const ref of buildHandoff(confirmed)[0]?.refs ?? []) {
+      expect(sourceById(ref)).toBeDefined();
+    }
     expect(getOrder(review, "P-101")?.qty).toBe(40);
     const partial = { ...review, sources: { whatsapp: false, drive: false } };
     expect(buildHandoff(partial)[0]?.text.includes(p101Progress(review).text)).toBe(true);
     expect(confirmP101(partial, "Diego")).toBe(partial);
+  });
+
+  it("aísla pedidos según fuentes cargadas y no filtra D-103 sin Drive", () => {
+    expect(knownOrders(initialState())).toEqual([]);
+    const onlyWa = { ...initialState(), sources: { whatsapp: true, drive: false } };
+    expect(knownOrders(onlyWa).map((o) => o.id)).toEqual(["P-101"]);
+    expect(buildHandoff(onlyWa).some((l) => /P-102|P-103|Café Altura|Restaurante Brasa/.test(l.text))).toBe(false);
+
+    const onlyDrive = { ...initialState(), sources: { whatsapp: false, drive: true } };
+    expect(knownOrders(onlyDrive)).toHaveLength(3);
+    const driveExport = exportContext(onlyDrive);
+    expect("contact" in driveExport.pedidos[0]!).toBe(false);
   });
 
   it("fecha W-102 en el momento de respuesta y avanza una vez por relevo", () => {
@@ -121,5 +144,7 @@ describe("coherencia entre pantallas", () => {
     for (const q of ["¿Disponibilidad P-102?", "¿P-102 puede subir 5 bolsas más?", "¿20 o 40 bolsas para Café Altura?"]) {
       expect(answerQuestion(s, q).changeOrderId).toBe("P-102");
     }
+    expect(answerQuestion(s, "¿Quién debe atender el teléfono?").text).toBe("Esta demo todavía no tiene información para responder esa pregunta.");
+    expect(answerQuestion(s, "¿Qué entrega de hoy debo atender primero y por qué?").text).toContain("P-101");
   });
 });

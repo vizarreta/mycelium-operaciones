@@ -8,7 +8,7 @@ export const PRODUCTS: Record<Sku, { name: string; unit: string }> = {
 };
 
 export const SCENARIO_DATE = "28/11/2026";
-export const SCENARIO_LABEL = "28/11/2026 · 09:00 (Lima/Bogotá)";
+export const SCENARIO_LABEL = "28/11/2026 · 09:00 (America/Lima)";
 
 export interface Source {
   id: string;
@@ -76,9 +76,16 @@ export const DRAFT_OPENINGS = [
   "Buenos días, Paula. Encontramos una diferencia entre lo prometido y lo disponible.",
   "Hola, Paula. Gracias por esperar mientras verificábamos tu entrega.",
 ] as const;
-export const P101_DRAFTS = DRAFT_OPENINGS.map(
-  (opening) => `${opening} ¿Te parece bien recibir ${P101_TERMS}? Esperamos tu confirmación.`,
-);
+export const P101_DRAFT_SUFFIX = `¿Te parece bien recibir ${P101_TERMS}? Esperamos tu confirmación.`;
+export function composeP101Draft(opening: string): string {
+  const clean = opening.trim();
+  return clean ? `${clean} ${P101_DRAFT_SUFFIX}` : "";
+}
+export function extractDraftOpening(draft: string): string {
+  const suffix = ` ${P101_DRAFT_SUFFIX}`;
+  return draft.endsWith(suffix) ? draft.slice(0, -suffix.length) : draft;
+}
+export const P101_DRAFTS = DRAFT_OPENINGS.map(composeP101Draft);
 export const DEFAULT_DRAFT = P101_DRAFTS[0]!;
 
 export const W102: Source = {

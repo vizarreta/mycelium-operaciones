@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,15 +10,30 @@ import { Avatar, Brand, DemoBadges, ResetButton } from "./shell";
 import { Refs } from "./evidence";
 
 const STEPS = ["Tu contexto", "Dónde está la información", "Mapa y alcance", "Tu primer resultado"];
+const ROLES = ["Operaciones", "Ventas", "Dirección"] as const;
 
-export function useSourceLoader() {
+function useSourceLoader() {
   const { update } = useDemo();
   const [loading, setLoading] = useState<Record<string, boolean>>({});
+  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  useEffect(() => () => { Object.values(timers.current).forEach(clearTimeout); }, []);
   const load = (g: "whatsapp" | "drive") => {
+    if (timers.current[g]) clearTimeout(timers.current[g]);
     setLoading((l) => ({ ...l, [g]: true }));
-    setTimeout(() => { update((s) => ({ ...s, sources: { ...s.sources, [g]: true } })); setLoading((l) => ({ ...l, [g]: false })); }, 700);
+    timers.current[g] = setTimeout(() => {
+      delete timers.current[g];
+      update((s) => ({ ...s, sources: { ...s.sources, [g]: true } }));
+      setLoading((l) => ({ ...l, [g]: false }));
+    }, 700);
   };
-  const unload = (g: "whatsapp" | "drive") => update((s) => ({ ...s, sources: { ...s.sources, [g]: false } }));
+  const unload = (g: "whatsapp" | "drive") => {
+    if (timers.current[g]) {
+      clearTimeout(timers.current[g]);
+      delete timers.current[g];
+      setLoading((l) => ({ ...l, [g]: false }));
+    }
+    update((s) => ({ ...s, sources: { ...s.sources, [g]: false } }));
+  };
   return { loading, load, unload };
 }
 
@@ -54,12 +69,12 @@ function mapItems(s: DemoState) {
   const w = s.sources.whatsapp, d = s.sources.drive;
   const st = (ok: boolean) => (ok ? "Disponible" : "Falta fuente");
   return [
-    { k: "Cliente", v: "Hotel Casa Verde", status: st(w || d), refs: d ? ["D-103"] : w ? ["W-101"] : [] },
-    { k: "Pedido", v: "P-101", status: st(d), refs: ["D-103"] },
-    { k: "Compromiso", v: "40 sacos antes de las 11:00", status: w ? "Disponible" : d ? "Necesita revisión" : "Falta fuente", refs: w ? ["W-101"] : ["D-103"] },
-    { k: "Inventario", v: d ? "24 sacos HI-25 libres" : "—", status: st(d), refs: ["D-101"] },
-    { k: "Entrega", v: d ? "Prevista 14:00" : "—", status: st(d), refs: ["D-102"] },
-    { k: "Responsable", v: d ? "Sofía (ventas) · Diego (operaciones)" : w ? "Sofía (ventas)" : "—", status: st(d), refs: d ? ["D-104"] : ["W-101"] },
+    { k: "Cliente", v: w || d ? "Hotel Casa Verde" : "Sin fuente cargada", status: st(w || d), refs: d ? ["D-103"] : w ? ["W-101"] : [] },
+    { k: "Pedido", v: d ? "P-101" : "Sin fuente cargada", status: st(d), refs: d ? ["D-103"] : [] },
+    { k: "Compromiso", v: w ? "40 sacos antes de las 11:00" : d ? "40 sacos, comprometido 11:00 (sin chat original)" : "Sin fuente cargada", status: w ? "Disponible" : d ? "Necesita revisión" : "Falta fuente", refs: w ? ["W-101"] : d ? ["D-103"] : [] },
+    { k: "Inventario", v: d ? "24 sacos HI-25 libres" : "Sin fuente cargada", status: st(d), refs: d ? ["D-101"] : [] },
+    { k: "Entrega", v: d ? "Prevista 14:00" : "Sin fuente cargada", status: st(d), refs: d ? ["D-102"] : [] },
+    { k: "Responsable", v: d ? "Sofía (ventas) · Diego (operaciones)" : w ? "Sofía (ventas, falta Drive)" : "Sin fuente cargada", status: d ? "Disponible" : w ? "Necesita revisión" : "Falta fuente", refs: d ? ["D-104"] : w ? ["W-101"] : [] },
   ];
 }
 
@@ -123,7 +138,11 @@ export function Onboarding({ onFinish }: { onFinish: (to: "/inicio" | "/pedidos/
             </div>
             <div>
               <label htmlFor="role" className="mb-1 block text-sm font-medium">¿Cuál es tu rol?</label>
-              <Input id="role" required value={p.role} onChange={(e) => setP({ role: e.target.value })} aria-invalid={checkProfile && !p.role.trim()} aria-describedby={checkProfile && !p.role.trim() ? "role-err" : undefined} className="max-w-sm bg-card" />
+              <div className="mb-2 flex flex-wrap gap-2" role="group" aria-label="Selector visual de rol">
+                {ROLES.map((r) => <Button key={r} type="button" size="sm" variant={p.role === r ? "default" : "outline"} aria-pressed={p.role === r} onClick={() => setP({ role: r })}>{r}</Button>)}
+              </div>
+              <Input id="role" required value={p.role} onChange={(e) => setP({ role: e.target.value })} aria-invalid={checkProfile && !p.role.trim()} aria-describedby={checkProfile && !p.role.trim() ? "role-err" : "role-note"} className="max-w-sm bg-card" />
+              <p id="role-note" className="mt-1 text-xs text-muted-foreground">El selector de roles solo demuestra la experiencia visual: no representa autenticación segura.</p>
               {checkProfile && !p.role.trim() && <p id="role-err" className="mt-1 text-sm text-destructive">Escribe tu rol para continuar.</p>}
             </div>
             <fieldset><legend className="mb-2 text-sm font-medium">¿Qué te hace perder más tiempo?</legend>
@@ -207,7 +226,7 @@ export function Onboarding({ onFinish }: { onFinish: (to: "/inicio" | "/pedidos/
             {step < 3 && (step !== 1 || both) && <Button onClick={next}>Continuar</Button>}
           </div>
         </div>
-        <p className="mt-6 text-center text-sm"><button type="button" onClick={explore} className="underline underline-offset-4 hover:text-primary">Explorar ejemplo</button> <span className="text-muted-foreground">(carga ambas muestras y salta el onboarding)</span></p>
+        <p className="mt-6 text-center text-sm"><button type="button" onClick={explore} className="rounded-sm underline underline-offset-4 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Explorar ejemplo</button> <span className="text-muted-foreground">(carga ambas muestras y salta el onboarding)</span></p>
       </main>
     </div>
   );

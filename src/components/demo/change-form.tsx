@@ -25,7 +25,7 @@ export function ChangeForm({ id }: { id: string }) {
           <label htmlFor="qty" className="mb-1 block text-sm font-medium">Nueva cantidad ({unit})</label>
           <Input id="qty" inputMode="numeric" value={val} onChange={(e) => { setVal(e.target.value); setDone(null); }} className="w-32 bg-background" aria-describedby="qty-help" />
         </div>
-        <Button disabled={!c.ok || same} onClick={() => { update((s) => confirmChange(s, id, qty, state.profile.name)); setDone(`Cambio confirmado: ${qty} ${unit} reservados (simulación).`); }}>Confirmar cambio y reserva · simulación</Button>
+        <Button className="h-auto min-h-9 whitespace-normal py-2" disabled={!c.ok || same} onClick={() => { update((s) => confirmChange(s, id, qty, state.profile.name)); setDone(`Cambio confirmado: ${qty} ${unit} reservados (simulación).`); }}>Confirmar cambio y reserva · simulación</Button>
       </div>
       <p id="qty-help" className={`text-sm ${c.ok ? "" : "font-medium text-destructive"}`} role="status">
         {state.sources.drive && `Capacidad para este pedido: ${c.capacity} ${unit} (libre + reserva propia). `}

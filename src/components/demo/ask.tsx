@@ -17,7 +17,7 @@ export function AskBolete({ onAnswer }: { onAnswer?: (q: string) => void }) {
     <section className="rounded-lg border bg-card p-4" aria-labelledby="ask-title">
       <div className="mb-3 flex items-center gap-2"><Avatar name="Bolete" /><h2 id="ask-title" className="font-semibold">Pregunta a Bolete</h2></div>
       <div className="mb-3 flex flex-wrap gap-2">
-        {SUGGESTED_QUESTIONS.map((s) => <Button key={s} variant="secondary" size="sm" className="h-auto whitespace-normal text-left" onClick={() => { setQ(s); ask(s); }}>{s}</Button>)}
+        {SUGGESTED_QUESTIONS.filter((_, idx) => state.sources.drive || idx !== 1).map((s) => <Button key={s} variant="secondary" size="sm" className="h-auto whitespace-normal text-left" onClick={() => { setQ(s); ask(s); }}>{s}</Button>)}
       </div>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); ask(q); }}>
         <label htmlFor="ask" className="sr-only">Tu pregunta</label>
@@ -28,7 +28,7 @@ export function AskBolete({ onAnswer }: { onAnswer?: (q: string) => void }) {
         <div className="mt-4 space-y-2 rounded-md bg-background p-3 text-sm" aria-live="polite">
           <p className="text-muted-foreground">“{question}”</p>
           <p>{answer.text}</p>
-          {answer.changeOrderId && <Link to="/pedidos/$id" params={{ id: answer.changeOrderId }} hash="cambio-cantidad" className="underline">Abrir formulario de Café Altura</Link>}
+          {answer.changeOrderId && <Link to="/pedidos/$id" params={{ id: answer.changeOrderId }} hash="cambio-cantidad" className="inline-block rounded-sm underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Abrir formulario de Café Altura</Link>}
           <Refs ids={answer.refs} />
         </div>
       )}

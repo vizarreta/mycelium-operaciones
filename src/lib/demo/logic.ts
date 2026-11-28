@@ -77,6 +77,11 @@ export function sourceById(id: string): Source | undefined {
   return id === W102.id ? W102 : BASE_SOURCES.find((x) => x.id === id);
 }
 
+export function knownOrders(s: DemoState): Order[] {
+  if (s.sources.drive) return s.orders;
+  return s.orders.filter((o) => o.id === "P-101" && (s.sources.whatsapp || s.p101.confirmed));
+}
+
 export interface Evaluation {
   evaluable: boolean;
   shortage: number;
@@ -139,7 +144,7 @@ export function confirmChange(s: DemoState, id: string, qty: number, actor: stri
 }
 
 export function approveDraft(s: DemoState, actor: string): DemoState {
-  if (s.p101.draftApproved || !s.sources.drive || !s.p101.draft.trim()) return s;
+  if (s.p101.draftApproved || !s.sources.drive || !s.p101.draft.trim() || !s.p101.draft.includes(P101_TERMS)) return s;
   const next = { ...s, p101: { ...s.p101, draftApproved: true, approvedBy: actor } };
   return addEvent(next, { id: "p101-draft", kind: "propuesta", actor, title: "Borrador para Paula aprobado (no se envió ningún mensaje real)", after: s.p101.draft, refs: ["W-101", "D-101", "D-102"] });
 }
@@ -182,25 +187,32 @@ export function requestAccess(s: DemoState, area: string, actor: string): DemoSt
 
 export function p101Progress(s: DemoState) {
   if (s.p101.confirmed) return { stage: "confirmed", text: "Acuerdo actualizado. Entrega pendiente. Diego verifica el despacho y la entrega." } as const;
-  if (s.p101.response === "accept") return { stage: "review", text: `Paula aceptó recibir ${P101_TERMS}. Queda pendiente que Diego confirme el nuevo acuerdo.` } as const;
-  if (s.p101.response === "keep") return { stage: "kept", text: "Paula mantiene el pedido original. Diego debe atender la diferencia." } as const;
-  if (s.p101.draftApproved) return { stage: "waiting", text: "Borrador aprobado. Pendiente de respuesta de Paula." } as const;
+  if (s.p101.response === "accept") return { stage: "review", text: `Respuesta simulada: Paula aceptó recibir ${P101_TERMS}. Queda pendiente que Diego confirme el nuevo acuerdo.` } as const;
+  if (s.p101.response === "keep") return { stage: "kept", text: "Respuesta simulada: Paula mantiene el pedido original. Diego debe atender la diferencia." } as const;
+  if (s.p101.draftApproved) return { stage: "waiting", text: "Borrador aprobado; pendiente de respuesta de Paula. No se envió ningún mensaje real." } as const;
   return { stage: "draft", text: "Diego debe preparar una propuesta para Paula." } as const;
 }
 
 export function buildHandoff(s: DemoState): Handoff["lines"] {
   const lines: Handoff["lines"] = [];
-  for (const o of s.orders) {
+  const orders = s.sources.drive
+    ? s.orders
+    : s.orders.filter(
+        (o) =>
+          o.id === "P-101" &&
+          (s.sources.whatsapp || s.p101.confirmed || s.p101.draftApproved || s.p101.response !== null),
+      );
+  for (const o of orders) {
     const unit = PRODUCTS[o.sku].unit;
     const ev = evaluateOrder(s, o);
     const progress = o.id === "P-101" ? p101Progress(s) : undefined;
     if (progress?.stage === "confirmed") {
-      lines.push({ text: `${o.client}: ${o.qty} ${unit}, ${o.committed}. ${progress.text}`, refs: ["W-102", "p101-confirm"] });
+      lines.push({ text: `${o.client}: ${o.qty} ${unit}, ${o.committed}. ${progress.text}`, refs: ["W-101", "W-102", "D-101", "D-102"] });
     } else if (!ev.evaluable) {
-      const hasCommitment = o.id === "P-101" && s.sources.whatsapp;
+      const hasCommitment = o.id === "P-101" && (s.sources.whatsapp || s.p101.draftApproved || s.p101.response !== null);
       const known = hasCommitment ? `${o.client}: ${o.qty} ${unit} a las ${o.committed}` : o.id;
       const pending = progress && progress.stage !== "draft" ? ` ${progress.text}` : "";
-      const refs = hasCommitment ? ["W-101"] : [];
+      const refs = s.sources.whatsapp ? ["W-101"] : [];
       if (progress?.stage === "review") refs.push("W-102");
       lines.push({ text: `${known}. Falta Drive operaciones para evaluar disponibilidad.${pending}`, refs });
     } else if (ev.issues.length) {
@@ -212,6 +224,9 @@ export function buildHandoff(s: DemoState): Handoff["lines"] {
       const res = o.reserved ? ` Reserva ${o.reserved}.` : "";
       lines.push({ text: `${o.client}: ${o.qty} ${unit}, comprometido ${o.committed}, entrega prevista ${o.scheduled}.${res} Sin discrepancias según los registros. Responsable: ${o.ops ?? o.sales ?? "sin asignar"}.`, refs: ["D-101", "D-102", "D-103"] });
     }
+  }
+  if (!s.sources.drive) {
+    lines.push({ text: "Falta Drive operaciones para consultar pedidos operativos, inventario y entregas.", refs: [] });
   }
   for (const t of s.tasks) lines.push({ text: `Tarea pendiente: ${t.title} (${t.owner}, vence ${t.due}).`, refs: t.refs });
   for (const a of s.accessRequests) lines.push({ text: `Solicitud de acceso a ${a}: pendiente de aprobación de la empresa.`, refs: [] });
@@ -228,11 +243,16 @@ export function saveHandoff(s: DemoState, actor: string): DemoState {
 
 export function exportContext(s: DemoState) {
   const orders = s.sources.drive
-    ? s.orders.map((o) => ({ ...o, producto: PRODUCTS[o.sku].name }))
-    : s.orders.filter((o) => o.id === "P-101" && (s.sources.whatsapp || s.p101.confirmed))
-        .map(({ id, client, qty, committed }) => ({ id, client, qty, committed }));
+    ? knownOrders(s).map((o) => {
+        if (!s.sources.whatsapp && o.contact) {
+          const { contact: _contact, ...rest } = o;
+          return { ...rest, producto: PRODUCTS[o.sku].name };
+        }
+        return { ...o, producto: PRODUCTS[o.sku].name };
+      })
+    : knownOrders(s).map(({ id, client, qty, committed }) => ({ id, client, qty, committed }));
   return {
-    aviso: "Demo con fuentes de muestra. El historial puede incluir nombres y texto introducidos durante la sesión.",
+    aviso: "Demo · datos ficticios con fuentes de muestra. El historial puede incluir nombres y texto introducidos durante la sesión.",
     escenario: "28/11/2026 09:00 America/Lima",
     empresa: "Andina Alimentos (ficticia)",
     rolUsuario: s.profile.role,
@@ -270,7 +290,7 @@ export function answerQuestion(s: DemoState, q: string): Answer {
     const result = c.ok ? `El pedido puede quedar en ${qty} bolsas.` : c.reason;
     return { text: `P-102 tiene capacidad para ${c.capacity} bolsas de CO-1. ${result}`, refs: ["D-101", "D-102", "D-103"] };
   }
-  if (/(primero|priori|atender|urgente)/.test(n) && /(entrega|pedido|atender)/.test(n)) {
+  if (/(primero|priori|urgente)/.test(n) && /(entrega|pedido|atender)/.test(n)) {
     if (!s.sources.drive) return { text: "No puedo priorizar con seguridad: falta Drive operaciones (inventario y entregas). Ningún pedido debe considerarse seguro hasta cargarlo.", refs: s.sources.whatsapp ? ["W-101"] : [] };
     const risky = s.orders.filter((o) => evaluateOrder(s, o).issues.length);
     const p101 = risky.find((o) => o.id === "P-101");
