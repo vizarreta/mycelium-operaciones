@@ -2,6 +2,31 @@
 
 Prototipo del equipo **CsViza** para el reto «Comienza con tu segundo cerebro». Ayuda al equipo de operaciones de una distribuidora a contrastar lo prometido al cliente con el inventario y las entregas previstas.
 
+## Prueba el caso en tres minutos
+
+1. Pulsa **Explorar ejemplo** para cargar las muestras ficticias de WhatsApp y Drive. También puedes completar el perfil, elegir **Priorizar entregas** y cargar cada muestra desde el mapa inicial.
+2. En **Inicio**, abre **Revisar discrepancia P-101**. Hotel Casa Verde espera 40 sacos antes de las 11:00. Abre **W-101** para leer la promesa, **D-101** para comprobar que hay 24 sacos disponibles y **D-102** para ver la entrega prevista a las 14:00.
+3. Pulsa **Preparar propuesta**, revisa el saludo y aprueba el borrador. La reserva sigue en cero. En **Simular respuesta del cliente**, elige la aceptación de Paula y abre **W-102** para consultar la respuesta simulada.
+4. Pulsa **Confirmar nuevo acuerdo**. Quedan 24 sacos reservados y 16 cancelados. La entrega sigue pendiente. Abre **Ver cómo quedó en Relevo** y guarda el resumen para el siguiente turno. En **Memoria** puedes reconstruir la decisión y consultar sus fuentes.
+
+### Otros flujos
+
+- **Cambio de cantidad en Café Altura (P-102).** Prueba con 40 bolsas: faltan 5. Confirma 30 y quedarán 5 libres. Reduce el pedido a 25 y quedarán 10 libres. El cálculo tiene en cuenta la reserva previa del mismo pedido.
+- **Respuesta alternativa de Paula.** Reinicia la demo, vuelve a aprobar la propuesta de P-101 y selecciona **Mantiene el pedido original**. Se crea una tarea interna para Diego.
+- **Fuentes y relevo.** Retira Drive en **Fuentes** para observar qué información sigue disponible. En **Relevo** puedes ver las novedades desde el último resumen guardado, copiar el resumen actual y exportar el contexto filtrado en JSON.
+
+## Arquitectura
+
+| Parte | Responsabilidad |
+| --- | --- |
+| [Interfaz y rutas](src/routes) | React, TanStack Start y Tailwind CSS presentan los pedidos, la evidencia y el relevo. Nitro sirve la aplicación en Vercel. |
+| [Datos de muestra](src/lib/demo/data.ts) y [reglas operativas](src/lib/demo/logic.ts) | Definen los pedidos y sus fuentes, calculan la disponibilidad por producto y registran decisiones y reservas. |
+| [Estado de la demo](src/lib/demo/store.tsx) | Guarda el avance en `localStorage` con la clave `mycelium-ops-demo-v1` y sincroniza las pestañas del mismo navegador y origen. **Reiniciar demo** restablece el escenario y los formularios. |
+| [Asesor de IA](src/lib/ai-advisor.functions.ts) | Una función de servidor valida la consulta y la recomendación con Zod y llama a Vercel AI Gateway. La persona responsable confirma los cambios en el pedido. |
+| [Service worker](public/sw.js) | Prepara la página de recuperación que aparece al intentar navegar sin conexión. |
+
+El reloj del escenario comienza el **28/11/2026 a las 09:00, hora de Lima**, y avanza cinco minutos por evento registrado. Los perfiles, las conversaciones de WhatsApp, las hojas de Drive y las respuestas de clientes son simulados.
+
 ## Ejecución local
 
 Desde la raíz del repositorio, con Node.js 24 y Bun instalados, ejecuta:
@@ -13,29 +38,23 @@ bun run dev --host 127.0.0.1 --port 5173
 
 Abre [la demo local](http://127.0.0.1:5173). Si Vite anuncia otro puerto, usa la dirección que muestre en la terminal.
 
-Copia `.env.example` a `.env` solo si vas a usar el asesor de IA (Vercel AI Gateway); el resto de la demo funciona sin claves.
-
 ## Publicar en Vercel
 
 1. Sube los cambios al repositorio de GitHub. En Vercel, abre **Add New → Project** e importa `mycelium-operaciones`.
 2. Usa la raíz del repositorio y el preset **TanStack Start**. Deja el directorio de salida en su valor automático. `vercel.json` configura la instalación con Bun, el comando de build y el preset de Nitro para Vercel. El proyecto usa Node.js 24.
 3. Pulsa **Deploy**. Abre la URL HTTPS y prueba una recarga directa de `/pedidos/P-101`. Vercel sirve los archivos de la PWA y la función que renderiza las rutas y atiende al asesor.
 
-### Activar el asesor de IA
+## Consultas con Bolete y asesor de IA
 
-**Pregunta a Bolete** consulta los datos ficticios del pedido y funciona sin credenciales. **Analizar con IA**, en `/asistente`, envía la descripción y el contexto disponible a un modelo a través de Vercel AI Gateway. La respuesta es una recomendación que revisa una persona.
+**Pregunta a Bolete** responde con reglas locales y las fuentes cargadas. Puedes completar el recorrido de P-101 y P-102, consultar Memoria y guardar un relevo sin credenciales.
 
-Para activar el asesor, crea una clave en **Vercel → AI Gateway → API Keys**. Guárdala en **Project → Settings → Environment Variables** como `AI_GATEWAY_API_KEY` para los entornos donde lo usarás. Si ya desplegaste, ejecuta **Redeploy**. La clave es exclusiva del servidor. Con la variable vacía, el botón explica cómo continuar con Bolete.
+**Analizar con IA** (`/asistente`) permite revisar los pedidos, fuentes y existencias que acompañarán a la consulta en **Ver contexto del análisis**. Al solicitar una recomendación, el servidor envía la descripción y ese contexto a Vercel AI Gateway. Si falta Drive, el análisis recibe el inventario, las reservas y los horarios previstos de entrega como datos desconocidos.
 
-El modelo predeterminado es `openai/gpt-4.1-mini`. Puedes definir `AI_GATEWAY_MODEL` con el ID de otro modelo habilitado en tu cuenta que admita salidas estructuradas. Consulta [los modelos y créditos disponibles en Vercel](https://vercel.com/docs/ai-gateway/pricing).
+Para activar el asesor:
 
-## ¿Qué funciona sin claves y qué usa la IA
-
-Todo el recorrido de la demo (onboarding, P-101, P-102, Memoria, Fuentes, Relevo, exportación de contexto y PWA offline) funciona al 100 % en local con `localStorage` y no necesita `AI_GATEWAY_API_KEY` ni ninguna credencial.
-
-Solo "Analizar con IA" (`/asistente`) envía el contexto a Vercel AI Gateway y requiere `AI_GATEWAY_API_KEY` configurada en el servidor (Vercel). Con la variable vacía, el asesor explica cómo continuar con Pregunta a Bolete, que sigue siendo local.
-
-Copia `.env.example` a `.env` solo si vas a usar el asesor de IA; `.env` no se sube al repositorio.
+1. En local, copia `.env.example` a `.env` y configura `AI_GATEWAY_API_KEY`. Conserva la clave en el servidor.
+2. En Vercel, configura la variable para el entorno correspondiente y vuelve a desplegar. La función también admite `VERCEL_OIDC_TOKEN` si el entorno lo proporciona. Sin credenciales, el asesor ofrece continuar con **Pregunta a Bolete**.
+3. El modelo predeterminado es `openai/gpt-4.1-mini`. Para cambiarlo, define `AI_GATEWAY_MODEL` con un modelo habilitado en tu cuenta que admita salidas estructuradas.
 
 ## Instalar la PWA
 
@@ -49,16 +68,6 @@ bun run preview --host 127.0.0.1 --port 4173
 ```
 
 Abre [la vista previa](http://127.0.0.1:4173). En DevTools, revisa **Application → Manifest** y comprueba que el worker figure como activo en **Service Workers**. Activa **Offline**, recarga y prueba **Reintentar** después de restablecer la red.
-
-## Recorrido de tres minutos
-
-1. Completa el perfil (nombre, selector visual de rol sin autenticación real y objetivo **Priorizar entregas**). Carga las muestras de WhatsApp y Drive. En el mapa, abre **W-101**, **D-101** y **D-102** para contrastar promesa, inventario y horario, y comprueba que las áreas restringidas quedan como **Solicitud pendiente**.
-2. Abre **Hotel Casa Verde** (`P-101`). El pedido compromete 40 sacos a las 11:00; hay 24 libres y la entrega está prevista a las 14:00. Edita el saludo o elige una sugerencia manteniendo las condiciones propuestas y aprueba el borrador (**no se envía ningún mensaje real**). El compromiso continúa en 40 y la reserva en 0.
-3. Simula la aceptación de Paula (`W-102`). En **Relevo** aparece la confirmación pendiente de Diego. Vuelve al pedido y confirma el nuevo acuerdo. Comprueba los 24 sacos reservados, los 16 cancelados, el acuerdo original y la entrega todavía pendiente.
-4. En **Café Altura** (`P-102`), pregunta a Bolete o prueba en el formulario: con 40 faltan 5 (bloqueado); con 30 reserva 30 y deja 5 libres; al editar a 25 recalcula capacidad 35 y deja 10 libres.
-5. Abre **Memoria**, guarda el **Relevo** y exporta el contexto JSON (sin datos restringidos y filtrado según fuentes cargadas). En **Fuentes**, retira una muestra para verificar que pasa a **no disponible** sin filtrar su contenido ni datos de `D-103`. Para ensayar la rama de rechazo, reinicia la demo y selecciona **Mantiene el pedido original**: Diego recibirá una tarea interna.
-
-Las muestras, los mensajes y las reservas pertenecen al escenario ficticio del **28/11/2026 · 09:00 (America/Lima)**. Las pestañas del mismo navegador y origen comparten el estado mediante `localStorage`. **Reiniciar demo** restaura el escenario y limpia los formularios abiertos en esas pestañas.
 
 ## Verificaciones
 
