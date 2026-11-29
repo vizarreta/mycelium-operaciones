@@ -103,8 +103,8 @@ export function P101Flow() {
               <h3 className="font-semibold">Acuerdo confirmado</h3>
               <p className="text-sm text-primary">Reserva de {terms.qty} sacos registrada. Entrega todavía pendiente.</p>
               <div className="flex flex-wrap gap-3 text-sm">
-                <Link to="/relevo" className="rounded-sm underline focus-visible:outline-2">Ver cómo quedó en Relevo</Link>
-                <Link to="/memoria" className="rounded-sm underline focus-visible:outline-2">Ver trazabilidad en Memoria</Link>
+                <Link to="/relevo" className="rounded-sm underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Ver cómo quedó en Relevo</Link>
+                <Link to="/memoria" className="rounded-sm underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Ver trazabilidad en Memoria</Link>
               </div>
             </section>
           )}

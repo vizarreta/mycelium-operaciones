@@ -31,7 +31,9 @@ function Body() {
     { id: "revisar", label: "Revisar discrepancia P-101", to: "/pedidos/$id", params: { id: "P-101" } },
     { id: "aprobar", label: "Aprobar propuesta" },
     { id: "responder", label: "Simular respuesta del cliente" },
-    { id: "confirmar", label: "Confirmar el acuerdo y revisar", to: "/relevo" },
+    progress.stage === "kept"
+      ? { id: "confirmar", label: "Revisar la tarea de Diego en Relevo", to: "/relevo" }
+      : { id: "confirmar", label: "Confirmar el acuerdo en P-101", to: "/pedidos/$id", params: { id: "P-101" } },
   ];
   const decisions: { t: string; to: "/pedidos/$id" | "/relevo" }[] = [];
   if ((progress.stage === "draft" && risky.some((x) => x.o.id === "P-101")) || progress.stage === "waiting" || progress.stage === "review") {
@@ -49,22 +51,21 @@ function Body() {
       <p className="text-muted-foreground">Hola, {state.profile.name}. Tu objetivo de hoy: <strong className="text-foreground">{actions[0]?.label}</strong>.</p>
       {!state.p101.confirmed && (
         <details className="rounded-lg border bg-card p-4" open>
-          <summary className="cursor-pointer font-semibold focus-visible:outline-2">Tu primer caso en Mycelium</summary>
+          <summary className="cursor-pointer font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Tu primer caso en Mycelium</summary>
           <ol className="mt-2 list-none space-y-1 pl-0 text-sm">
             {MILESTONES.map((m, i) => {
               const completed = completedIndexes.has(i);
               const current = currentIndex === i;
-              const label = m.id === "confirmar" && progress.stage === "kept" ? "Revisar la tarea de Diego en Relevo" : m.label;
               return (
                 <li key={m.id} className="flex items-start gap-2">
                   <span className="shrink-0 text-xs">{completed ? "✓" : current ? "▶" : "○"}</span>
                   {m.to ? (
-                    <Link to={m.to} {...(m.params ? { params: m.params } : {})} className={`underline ${current ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
-                      {label} <span className="text-xs text-muted-foreground">({completed ? "Completado" : current ? "Paso actual" : "Pendiente"})</span>
+                    <Link to={m.to} {...(m.params ? { params: m.params } : {})} className={`rounded-sm underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${current ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+                      {m.label} <span className="text-xs text-muted-foreground">({completed ? "Completado" : current ? "Paso actual" : "Pendiente"})</span>
                     </Link>
                   ) : (
                     <span className={`${current ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
-                      {label} <span className="text-xs text-muted-foreground">({completed ? "Completado" : current ? "Paso actual" : "Pendiente"})</span>
+                      {m.label} <span className="text-xs text-muted-foreground">({completed ? "Completado" : current ? "Paso actual" : "Pendiente"})</span>
                     </span>
                   )}
                 </li>

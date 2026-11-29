@@ -43,6 +43,7 @@ function Body({ id }: { id: string }) {
   const changed = o.status === "acuerdo_actualizado" || o.qty !== o.original.qty;
   return (
     <div className="space-y-5">
+      <Link to="/pedidos" className="inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><span aria-hidden="true">←</span> Volver a Pedidos</Link>
       <div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-semibold">{o.client}</h2><RiskBadge kind={riskKind(state, o)} /></div>
       <div className="grid gap-3 md:grid-cols-2">
         <div className="rounded-lg border bg-card p-4">

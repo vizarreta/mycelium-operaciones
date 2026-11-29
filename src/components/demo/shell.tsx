@@ -31,7 +31,7 @@ export function ResetButton() {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant="outline" size="sm"><RotateCcw className="size-4" aria-hidden />Reiniciar demo</Button>
+        <Button variant="outline" size="sm"><RotateCcw className="size-4 shrink-0" aria-hidden />Reiniciar demo</Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -62,16 +62,16 @@ export function AppShell({ title, children }: { title: string; children: ReactNo
     <div className="min-h-screen overflow-x-clip bg-background md:grid md:grid-cols-[220px_minmax(0,1fr)]">
       <aside className="border-b bg-sidebar md:sticky md:top-0 md:h-screen md:border-b-0 md:border-r">
         <div className="p-4"><Brand /></div>
-        <nav aria-label="Principal" className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:overflow-visible">
+        <nav aria-label="Principal" className="grid grid-cols-3 gap-1 px-2 pb-2 md:flex md:flex-col">
           {NAV.map(({ to, label, icon: Icon }) => (
-            <Link key={to} to={to} className="flex shrink-0 items-center gap-2 rounded-md px-3 py-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring" activeProps={{ className: "bg-sidebar-accent font-semibold text-primary" }}>
-              <Icon className="size-4" aria-hidden />{label}
+            <Link key={to} to={to} className="flex items-center gap-1 rounded-md px-1 sm:gap-2 sm:px-3 py-2 text-sm text-sidebar-foreground hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring" activeProps={{ className: "bg-sidebar-accent font-semibold text-primary" }}>
+              <Icon className="size-4 shrink-0" aria-hidden />{label}
             </Link>
           ))}
         </nav>
       </aside>
       <div className="min-w-0">
-        <header className="flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between md:px-8">
+        <header className="flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between md:sticky md:top-0 md:z-20 md:bg-background/95 md:px-8 md:backdrop-blur">
           <DemoBadges />
           <ResetButton />
         </header>

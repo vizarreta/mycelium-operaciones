@@ -160,20 +160,46 @@ describe("Flujos de interfaz", () => {
   it.each([
     ["draft", 0, "Paso actual", "Revisar discrepancia P-101"],
     ["waiting", 2, "Completado", "Aprobar propuesta"],
-    ["review", 3, "Paso actual", "Confirmar el acuerdo y revisar"],
+    ["review", 3, "Paso actual", "Confirmar el acuerdo en P-101"],
     ["kept", 3, "Paso actual", "Revisar la tarea de Diego en Relevo"],
   ])("la guía de Inicio muestra el hito completado y el paso actual de P-101 (etapa %s)", async (stage, currentIndex, status, label) => {
     const base = { ...initialState(), onboarded: true, sources: { whatsapp: true, drive: true } };
     let state: DemoState = base;
     if (stage !== "draft") {
       const waiting = approveDraft(base, "Diego");
-      state = stage === "review" ? simulateResponse(waiting, "accept") : simulateResponse(waiting, "keep");
+      state = stage === "waiting" ? waiting : simulateResponse(waiting, stage === "review" ? "accept" : "keep");
     }
     await renderRoute("/inicio", state);
     await waitFor(() => expect(screen.getByText(/Tu primer caso en Mycelium/)).toBeInTheDocument());
     const labelEl = screen.getByText(label);
+    if (stage === "review" || stage === "kept") {
+      expect(labelEl.closest("a")).toHaveAttribute("href", stage === "review" ? "/pedidos/P-101" : "/relevo");
+    }
     expect(labelEl.closest("li")!.textContent).toContain(status);
     expect(screen.getByRole("status")).toHaveTextContent(p101Progress(state).text);
+  });
+
+  it("Bolete explica el envío vacío y permite continuar con una pregunta sugerida", async () => {
+    await renderRoute("/inicio", { ...initialState(), onboarded: true, sources: { whatsapp: true, drive: true } });
+    const section = await screen.findByRole("region", { name: "Pregunta a Bolete" });
+    const input = within(section).getByLabelText("Tu pregunta");
+    fireEvent.change(input, { target: { value: "   " } });
+    fireEvent.click(within(section).getByRole("button", { name: "Preguntar" }));
+    expect(input).toHaveAccessibleDescription("Escribe una pregunta para continuar.");
+    expect(input).toHaveFocus();
+    const suggestion = within(section).getByRole("button", { name: /entrega de hoy debo atender/ });
+    fireEvent.click(suggestion);
+    expect(input).toHaveValue(suggestion.textContent);
+    expect(within(section).queryByRole("alert")).toBeNull();
+    expect(section.querySelector("[aria-live=polite]")).toHaveTextContent(suggestion.textContent!);
+  });
+
+  it.each(["P-101", "P-102"])("permite volver al listado desde %s", async (id) => {
+    await renderRoute(`/pedidos/${id}`, { ...initialState(), onboarded: true, sources: { whatsapp: true, drive: true } });
+    const back = await screen.findByRole("link", { name: "Volver a Pedidos" });
+    expect(back).toHaveAttribute("href", "/pedidos");
+    fireEvent.click(back);
+    expect(await screen.findByRole("heading", { name: "Pedidos" })).toBeInTheDocument();
   });
 
   it("/pedidos/P-102 no filtra datos si falta Drive", async () => {

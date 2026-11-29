@@ -114,7 +114,7 @@ export function Onboarding({ onFinish }: { onFinish: (destination: OnboardingDes
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between md:px-8">
+      <header className="flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between md:sticky md:top-0 md:z-20 md:bg-background/95 md:px-8 md:backdrop-blur">
         <Brand />
         <div className="flex flex-wrap items-center gap-2"><DemoBadges /><ResetButton /></div>
       </header>
