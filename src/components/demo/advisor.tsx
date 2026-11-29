@@ -9,6 +9,7 @@ import { adviseOperation, type AdvisorResponse } from "@/lib/ai-advisor.function
 import { useDemo } from "@/lib/demo/store";
 import { availableSources, knownOrders } from "@/lib/demo/logic";
 import { Avatar } from "./shell";
+import { Refs } from "./evidence";
 
 const EXAMPLES = {
   pedido: "Restaurante Brasa pide subir de 18 a 26 sacos de harina panadera para la entrega de hoy.",
@@ -20,16 +21,14 @@ export function Advisor() {
   const [kind, setKind] = useState<"pedido" | "proveedor">("pedido");
   const [text, setText] = useState(EXAMPLES.pedido);
   const advise = useServerFn(adviseOperation);
+  const context = {
+    orders: knownOrders(state).map((o) => ({ id: o.id, client: o.client, sku: o.sku, qty: o.qty, committed: o.committed, scheduled: state.sources.drive ? o.scheduled : null, reserved: state.sources.drive ? o.reserved : null, status: o.status })),
+    stock: state.sources.drive ? state.stock : null,
+    sources: availableSources(state).map((s) => s.id),
+  };
   const m = useMutation<AdvisorResponse, Error, void>({
-    mutationFn: () => advise({ data: {
-      description: text,
-      kind,
-      context: {
-        orders: knownOrders(state).map((o) => ({ id: o.id, client: o.client, sku: o.sku, qty: o.qty, committed: o.committed, scheduled: state.sources.drive ? o.scheduled : null, reserved: o.reserved, status: o.status })),
-        stock: state.sources.drive ? state.stock : null,
-        sources: availableSources(state).map((s) => s.id),
-      },
-    } }),
+    mutationKey: ["adviseOperation", kind, text, context],
+    mutationFn: () => advise({ data: { description: text, kind, context } }),
   });
   const r = m.data;
   const tooShort = text.trim().length < 5;
@@ -46,11 +45,21 @@ export function Advisor() {
       </div>
       <label htmlFor="adv-text" className="sr-only">Descripción</label>
       <Textarea id="adv-text" rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} className="bg-background" />
+      <details className="rounded-md border p-3 text-sm">
+        <summary className="cursor-pointer rounded-sm font-medium focus-visible:outline-ring">Ver contexto del análisis</summary>
+        <div className="mt-3 space-y-3">
+          <div><p className="mb-1 font-medium">Fuentes activas</p>{context.sources.length ? <Refs ids={context.sources} /> : <p>Ninguna fuente cargada.</p>}</div>
+          <div><p className="font-medium">Pedidos incluidos</p>{context.orders.length ? (
+            <ul>{context.orders.map((o) => <li key={o.id}>{o.id} · {o.client} · {o.qty} de {o.sku} · compromiso {o.committed}{o.scheduled && ` · entrega prevista ${o.scheduled}`}</li>)}</ul>
+          ) : <p>Ningún pedido disponible.</p>}</div>
+          {context.stock ? <div><p className="font-medium">Stock libre por SKU</p><ul>{Object.entries(context.stock).map(([sku, qty]) => <li key={sku}>{sku} · {qty}</li>)}</ul></div>
+            : <p>Falta Drive operaciones. El análisis se enviará sin inventario ni horarios previstos de entrega.</p>}
+        </div>
+      </details>
       <Button disabled={tooShort || m.isPending} onClick={() => m.mutate()}>
         {m.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
         {m.isPending ? "Analizando…" : "Recomendar siguiente paso"}
       </Button>
-      {!state.sources.drive && <p className="text-xs text-muted-foreground">Falta Drive operaciones: el análisis no podrá evaluar stock ni horarios.</p>}
       <div aria-live="polite">
         {m.isError && <p className="text-sm text-destructive">No se pudo completar el análisis. Inténtalo de nuevo.</p>}
         {r && !r.ok && (

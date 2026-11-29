@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChangeForm } from "@/components/demo/change-form";
 import { P101Flow } from "@/components/demo/p101-flow";
-import { approveDraft, confirmChange, p101Progress, simulateResponse, initialState, type DemoState } from "@/lib/demo/logic";
+import { approveDraft, confirmChange, p101Progress, saveHandoff, simulateResponse, initialState, type DemoState } from "@/lib/demo/logic";
 import { DemoProvider } from "@/lib/demo/store";
 import { Route as FuentesRoute } from "@/routes/fuentes";
 import { Route as IndexRoute } from "@/routes/index";
@@ -99,12 +99,25 @@ describe("Flujos de interfaz", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirmar nuevo acuerdo · simulación" }));
     expect(screen.getByText(/Reserva de 24 sacos registrada\. Entrega todavía pendiente\./)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Confirmar nuevo acuerdo · simulación" })).not.toBeInTheDocument();
+    const comparison = screen.getByRole("region", { name: "Comparación de fuentes de P-101" });
+    expect(comparison).toHaveTextContent("40 sacos antes de las 11:00");
+    expect(comparison).toHaveTextContent("Acuerdo vigente: 24 sacos a las 14:00");
+    expect(within(comparison).getByRole("button", { name: "W-102" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ver cómo quedó en Relevo" })).toHaveAttribute("href", "/relevo");
     expect(screen.getByRole("link", { name: "Ver trazabilidad en Memoria" })).toHaveAttribute("href", "/memoria");
 
     const stored = JSON.parse(localStorage.getItem(KEY)!) as DemoState;
     expect(stored.stock["HI-25"]).toBe(0);
     expect(stored.orders.find((o) => o.id === "P-101")?.qty).toBe(24);
+  });
+
+  it("permite consultar la conversación de P-101 sin revelar el inventario ni la entrega prevista cuando falta Drive", async () => {
+    await renderRoute("/pedidos/P-101", { ...initialState(), onboarded: true, sources: { whatsapp: true, drive: false } });
+    const comparison = await screen.findByRole("region", { name: "Comparación de fuentes de P-101" });
+    expect(comparison).toHaveTextContent("40 sacos antes de las 11:00");
+    expect(comparison).not.toHaveTextContent(/24 sacos|14:00/);
+    fireEvent.click(within(comparison).getByRole("button", { name: "W-101" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Conversación comercial");
   });
 
   it("P-101 rechazo muestra la tarea creada dentro del panel", async () => {
@@ -148,6 +161,12 @@ describe("Flujos de interfaz", () => {
     const updated = JSON.parse(localStorage.getItem(KEY)!) as DemoState;
     expect(updated.stock["CO-1"]).toBe(10);
     expect(updated.orders.find((o) => o.id === "P-102")?.reserved).toBe(25);
+    expect(screen.getByText(/Cambio confirmado: 25/)).toBeInTheDocument();
+    const remote = JSON.stringify(confirmChange(updated, "P-102", 20, "Diego"));
+    localStorage.setItem(KEY, remote);
+    fireEvent(window, new StorageEvent("storage", { key: KEY, newValue: remote }));
+    expect(screen.getByText(/Cantidad actual 20/)).toBeInTheDocument();
+    expect(screen.queryByText(/Cambio confirmado: 25/)).toBeNull();
   });
 
   it("oculta pedidos de D-103 sin Drive en Inicio", async () => {
@@ -173,10 +192,28 @@ describe("Flujos de interfaz", () => {
     await waitFor(() => expect(screen.getByText(/Tu primer caso en Mycelium/)).toBeInTheDocument());
     const labelEl = screen.getByText(label);
     if (stage === "review" || stage === "kept") {
-      expect(labelEl.closest("a")).toHaveAttribute("href", stage === "review" ? "/pedidos/P-101" : "/relevo");
+      expect(labelEl.closest("a")).toHaveAttribute("href", stage === "review" ? "/pedidos/P-101#confirmar-acuerdo" : "/relevo");
     }
     expect(labelEl.closest("li")!.textContent).toContain(status);
     expect(screen.getByRole("status")).toHaveTextContent(p101Progress(state).text);
+    if (stage === "waiting") {
+      const link = screen.getByRole("link", { name: /Simular respuesta del cliente/ });
+      expect(link).toHaveAttribute("href", "/pedidos/P-101#simular-respuesta");
+      fireEvent.click(link);
+      expect(await screen.findByRole("button", { name: "Simular respuesta del cliente" })).toHaveAttribute("id", "simular-respuesta");
+    }
+  });
+
+  it("muestra solo los eventos posteriores al último relevo y actualiza el corte al guardar", async () => {
+    const base = { ...initialState(), onboarded: true, sources: { whatsapp: true, drive: true } };
+    const saved = saveHandoff(approveDraft(base, "Diego"), "Diego");
+    await renderRoute("/relevo", simulateResponse(saved, "accept"));
+    const changes = await screen.findByRole("region", { name: "Novedades desde el último relevo" });
+    expect(changes).toHaveTextContent(/Respuesta simulada de Paula/);
+    expect(changes).not.toHaveTextContent("Borrador para Paula aprobado");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar relevo" }));
+    expect(changes).toHaveTextContent("H-2");
+    expect(changes).toHaveTextContent("Sin novedades desde el último relevo.");
   });
 
   it("Bolete explica el envío vacío y permite continuar con una pregunta sugerida", async () => {

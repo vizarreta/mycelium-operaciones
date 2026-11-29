@@ -5,7 +5,7 @@ const Input = z.object({
   description: z.string().trim().min(5).max(2000),
   kind: z.enum(["pedido", "proveedor"]),
   context: z.object({
-    orders: z.array(z.object({ id: z.string(), client: z.string(), sku: z.string(), qty: z.number(), committed: z.string(), scheduled: z.string().nullable(), reserved: z.number(), status: z.string() })).max(20),
+    orders: z.array(z.object({ id: z.string(), client: z.string(), sku: z.string(), qty: z.number(), committed: z.string(), scheduled: z.string().nullable(), reserved: z.number().nullable(), status: z.string() })).max(20),
     stock: z.record(z.string(), z.number()).nullable(),
     sources: z.array(z.string()).max(20),
   }),

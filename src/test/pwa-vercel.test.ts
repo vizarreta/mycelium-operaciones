@@ -1,10 +1,25 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { runInNewContext } from "node:vm";
+import { describe, expect, it, vi } from "vitest";
 
 const root = process.cwd();
 
 describe("Configuración PWA y Vercel", () => {
+  it("la activación conserva las cachés de otras aplicaciones del mismo origen", async () => {
+    const register = vi.fn();
+    const remove = vi.fn().mockResolvedValue(true);
+    runInNewContext(readFileSync(resolve(root, "public/sw.js"), "utf8"), {
+      self: { addEventListener: register, clients: { claim: vi.fn() } },
+      caches: { keys: async () => ["mycelium-ops-v0", "mycelium-ops-v1", "otra-app-v1"], delete: remove },
+    });
+    const activate = register.mock.calls.find(([event]) => event === "activate")![1];
+    const waitUntil = vi.fn();
+    activate({ waitUntil });
+    await waitUntil.mock.calls[0]![0];
+    expect(remove.mock.calls).toEqual([["mycelium-ops-v0"]]);
+  });
+
   it("manifest.webmanifest referencia iconos existentes en public/", () => {
     const raw = readFileSync(resolve(root, "public/manifest.webmanifest"), "utf8");
     const manifest = JSON.parse(raw) as {

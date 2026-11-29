@@ -96,7 +96,7 @@ export function P101Flow() {
           </div>
           <Refs ids={["W-101", "W-102"]} />
           {!p.confirmed ? (
-            <><Button className="h-auto min-h-9 whitespace-normal py-2" disabled={!capacity.ok} onClick={() => update((s) => confirmP101(s, actor))}>Confirmar nuevo acuerdo · simulación</Button>
+            <><Button id="confirmar-acuerdo" className="h-auto min-h-9 scroll-mt-24 whitespace-normal py-2" disabled={!capacity.ok} onClick={() => update((s) => confirmP101(s, actor))}>Confirmar nuevo acuerdo · simulación</Button>
             {!capacity.ok && <p className="text-sm text-destructive">{capacity.reason}</p>}</>
           ) : (
             <section className="space-y-2 rounded-md border border-primary/40 bg-card p-3">
@@ -112,7 +112,7 @@ export function P101Flow() {
       )}
       {progress.stage === "waiting" && <Dialog open={simOpen} onOpenChange={setSimOpen}>
         <DialogTrigger asChild>
-          <Button variant="outline" className="h-auto min-h-9 whitespace-normal py-2">Simular respuesta del cliente</Button>
+          <Button id="simular-respuesta" variant="outline" className="h-auto min-h-9 scroll-mt-24 whitespace-normal py-2">Simular respuesta del cliente</Button>
         </DialogTrigger>
         <DialogContent>
           <DialogHeader>

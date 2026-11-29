@@ -27,13 +27,15 @@ function Body() {
   const order = ["revisar", "aprobar", "responder", "confirmar"] as const;
   const currentIndex = ({ draft: 0, waiting: 2, review: 3, kept: 3, confirmed: 4 } as const)[progress.stage];
   const completedIndexes = new Set(order.slice(0, currentIndex).map((_, i) => i));
-  const MILESTONES: { id: string; label: string; to?: "/pedidos/$id" | "/relevo"; params?: { id: "P-101" } }[] = [
-    { id: "revisar", label: "Revisar discrepancia P-101", to: "/pedidos/$id", params: { id: "P-101" } },
+  const MILESTONES: { id: string; label: string; to?: "/pedidos/$id" | "/relevo" | "/fuentes"; hash?: string; params?: { id: "P-101" } }[] = [
+    visible.some((o) => o.id === "P-101")
+      ? { id: "revisar", label: "Revisar discrepancia P-101", to: "/pedidos/$id", params: { id: "P-101" }, hash: "evidencia-p101" }
+      : { id: "revisar", label: "Cargar fuentes para revisar P-101", to: "/fuentes" },
     { id: "aprobar", label: "Aprobar propuesta" },
-    { id: "responder", label: "Simular respuesta del cliente" },
+    { id: "responder", label: "Simular respuesta del cliente", ...(progress.stage === "waiting" ? { to: "/pedidos/$id" as const, params: { id: "P-101" as const }, hash: "simular-respuesta" } : {}) },
     progress.stage === "kept"
       ? { id: "confirmar", label: "Revisar la tarea de Diego en Relevo", to: "/relevo" }
-      : { id: "confirmar", label: "Confirmar el acuerdo en P-101", to: "/pedidos/$id", params: { id: "P-101" } },
+      : { id: "confirmar", label: "Confirmar el acuerdo en P-101", to: "/pedidos/$id", params: { id: "P-101" }, ...(progress.stage === "review" ? { hash: "confirmar-acuerdo" } : {}) },
   ];
   const decisions: { t: string; to: "/pedidos/$id" | "/relevo" }[] = [];
   if ((progress.stage === "draft" && risky.some((x) => x.o.id === "P-101")) || progress.stage === "waiting" || progress.stage === "review") {
@@ -60,7 +62,7 @@ function Body() {
                 <li key={m.id} className="flex items-start gap-2">
                   <span className="shrink-0 text-xs">{completed ? "✓" : current ? "▶" : "○"}</span>
                   {m.to ? (
-                    <Link to={m.to} {...(m.params ? { params: m.params } : {})} className={`rounded-sm underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${current ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+                    <Link to={m.to} hash={m.hash ?? ""} aria-current={current ? "step" : undefined} {...(m.params ? { params: m.params } : {})} className={`rounded-sm underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${current ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
                       {m.label} <span className="text-xs text-muted-foreground">({completed ? "Completado" : current ? "Paso actual" : "Pendiente"})</span>
                     </Link>
                   ) : (

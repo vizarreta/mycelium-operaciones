@@ -45,14 +45,34 @@ function Body({ id }: { id: string }) {
     <div className="space-y-5">
       <Link to="/pedidos" className="inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"><span aria-hidden="true">←</span> Volver a Pedidos</Link>
       <div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-semibold">{o.client}</h2><RiskBadge kind={riskKind(state, o)} /></div>
-      <div className="grid gap-3 md:grid-cols-2">
+      {id === "P-101" ? (
+        <section id="evidencia-p101" aria-labelledby="comparar-fuentes" className="scroll-mt-24 space-y-3 rounded-lg border bg-card p-4">
+          <h3 id="comparar-fuentes" className="font-semibold">Comparación de fuentes de P-101</h3>
+          <dl className="grid gap-4 text-sm sm:grid-cols-3">
+            <div>
+              <dt className="text-muted-foreground">Compromiso original</dt>
+              <dd className="space-y-1">{commitRef.length ? <><p className="font-semibold">{o.original.qty} {unit} antes de las {o.original.committed}</p><Refs ids={commitRef} />{!state.sources.whatsapp && <p>La conversación original no está disponible. Se usa la hoja de pedidos.</p>}</> : "Falta la fuente del compromiso original."}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Inventario de {o.sku}</dt>
+              <dd className="space-y-1">{d ? <><p className="font-semibold">{e.capacity} {unit} para este pedido</p><p>Libres: {state.stock[o.sku]} · Reservados: {o.reserved}</p><Refs ids={["D-101"]} /></> : "Falta Drive operaciones."}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Entrega prevista</dt>
+              <dd className="space-y-1">{d ? <><p className="font-semibold">{o.scheduled}</p><Refs ids={["D-102"]} /></> : "Falta Drive operaciones."}</dd>
+            </div>
+          </dl>
+          {state.p101.confirmed && <div className="space-y-1 border-t pt-2 text-sm"><p>Acuerdo vigente: {o.qty} {unit} a las {o.committed} · {o.cancelled} cancelados. Entrega pendiente.</p><Refs ids={["W-102"]} /></div>}
+          <p className="text-sm">{PRODUCTS[o.sku].name} · Ventas: {o.sales} · Operaciones: {d ? o.ops : "falta fuente"}</p>
+          {!d && <Link to="/fuentes" className="text-sm underline focus-visible:outline-ring">Cargar Drive operaciones</Link>}
+        </section>
+      ) : <div className="grid gap-3 md:grid-cols-2">
         <div className="rounded-lg border bg-card p-4">
           <p className="text-sm font-medium text-muted-foreground">Compromiso</p>
           <p className="text-xl font-semibold">{o.qty} {unit} · {o.committed}</p>
           {changed && <p className="text-sm text-muted-foreground">Original: {o.original.qty} {unit} · {o.original.committed}{o.cancelled > 0 ? ` · cancelados ${o.cancelled}` : ""}</p>}
           <p className="text-sm">{PRODUCTS[o.sku].name} ({o.sku}) · ventas: {o.sales ?? "—"} · operaciones: {d ? (o.ops ?? "—") : "falta fuente"}</p>
           <div className="mt-2"><Refs ids={o.status === "acuerdo_actualizado" ? [...commitRef, "W-102"] : commitRef} /></div>
-          {id === "P-101" && !state.sources.whatsapp && <p className="mt-2 text-xs text-muted-foreground">La conversación original no está disponible; se usa la hoja de pedidos.</p>}
         </div>
         <div className="rounded-lg border bg-card p-4">
           <p className="text-sm font-medium text-muted-foreground">Registros operativos</p>
@@ -62,7 +82,7 @@ function Body({ id }: { id: string }) {
             <div className="mt-2"><Refs ids={["D-101", "D-102"]} /></div>
           </> : <p className="text-sm">Falta fuente: carga Drive operaciones para ver stock y horario. <Link to="/fuentes" className="underline focus-visible:outline-2 focus-visible:outline-ring">Ir a Fuentes</Link></p>}
         </div>
-      </div>
+      </div>}
       {e.issues.length > 0 && <div className="rounded-lg border-l-4 border-warning bg-card p-4 text-sm"><p className="font-medium">Según los registros disponibles:</p><ul className="mt-1 list-disc pl-5">{e.issues.map((i) => <li key={i}>{i}</li>)}</ul><p className="mt-2 text-xs text-muted-foreground">Una diferencia de horario a las 09:00 no significa un retraso consumado.</p></div>}
       {id === "P-101" && <P101Flow />}
       {id !== "P-101" && <ChangeForm key={id} id={id} />}

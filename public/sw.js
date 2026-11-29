@@ -1,4 +1,5 @@
-const CACHE_NAME = "mycelium-ops-v1";
+const CACHE_PREFIX = "mycelium-ops-v";
+const CACHE_NAME = CACHE_PREFIX + "1";
 const PRECACHE_URLS = [
   "/offline.html",
   "/manifest.webmanifest",
@@ -23,7 +24,10 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))),
+        Promise.all(
+          keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+            .map((key) => caches.delete(key)),
+        ),
       )
       .then(() => self.clients.claim()),
   );
@@ -43,7 +47,7 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request).catch(
-        () => caches.match("/offline.html").then((cached) => cached || Response.error()),
+        () => caches.match("/offline.html", { cacheName: CACHE_NAME }).then((cached) => cached || Response.error()),
       ),
     );
     return;
@@ -51,7 +55,7 @@ self.addEventListener("fetch", (event) => {
 
   if (PRECACHE_URLS.includes(url.pathname) || url.pathname.startsWith("/assets/")) {
     event.respondWith(
-      caches.match(request).then(
+      caches.match(request, { cacheName: CACHE_NAME }).then(
         (cached) =>
           cached ||
           fetch(request).then((response) => {

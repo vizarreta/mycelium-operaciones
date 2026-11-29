@@ -16,6 +16,9 @@ export const Route = createFileRoute("/relevo")({
 function Body() {
   const { state, update } = useDemo();
   const lines = buildHandoff(state);
+  const lastHandoff = state.handoffs.at(-1);
+  const savedIndex = lastHandoff ? state.events.findIndex((event) => event.id === `ev-${lastHandoff.id}`) : -1;
+  const changes = savedIndex >= 0 ? state.events.slice(savedIndex + 1) : [];
   const [askRepo, setAskRepo] = useState(false);
   const [due, setDue] = useState("28/11/2026 12:00");
   const [copyStatus, setCopyStatus] = useState("");
@@ -41,6 +44,17 @@ function Body() {
   };
   return (
     <div className="space-y-6">
+      {lastHandoff && (
+        <section aria-labelledby="novedades-relevo" className="space-y-2 rounded-lg border bg-card p-4 text-sm">
+          <h2 id="novedades-relevo" className="font-semibold">Novedades desde el último relevo</h2>
+          <p className="text-muted-foreground">{lastHandoff.id} · {lastHandoff.at}</p>
+          {savedIndex < 0 ? <p>El registro de guardado de este relevo no está disponible.</p> : changes.length ? (
+            <ul className="space-y-2">{changes.map((event) => <li key={event.id}>
+              <p>{event.title}</p><p className="text-xs text-muted-foreground">{event.actor} · {event.at}</p><Refs ids={event.refs} />
+            </li>)}</ul>
+          ) : <p>Sin novedades desde el último relevo.</p>}
+        </section>
+      )}
       <section className="rounded-lg border bg-card p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">Resumen actual</h2>
